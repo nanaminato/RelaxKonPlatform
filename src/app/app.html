@@ -28,10 +28,12 @@
         <label><input [(ngModel)]="includeChecksums" type="checkbox">SHA-256 文件</label>
         <label><input [(ngModel)]="includeDescriptors" type="checkbox">发布描述</label>
         <label><input [(ngModel)]="includeInstallers" type="checkbox">复制安装器</label>
+        <label><input [(ngModel)]="importAndroidApk" type="checkbox">导入已签名 Android APK（公开下载）</label>
+        <label><input [(ngModel)]="importAndroidAab" type="checkbox">归档已签名 Android AAB（仅 Play 提交）</label>
         <label><input [(ngModel)]="onlyLatestDownloadable" type="checkbox">仅最新版本可下载</label>
       </div>
     </div>
-    <aside><h2>固定构建预设</h2><p>Release · 自包含 · 所选运行时</p><p>macOS 仅生成客户端 ZIP；服务端仍限 Windows 与 Linux。macOS 的签名与公证需在 Apple 发布流程中完成。浏览器不传递 Shell 命令。</p></aside>
+    <aside><h2>固定构建预设</h2><p>Release · 自包含 · 所选运行时</p><p>Android 只从 appsettings.Local.json 配置的受控目录导入。发布者会核验 APK/AAB 签名、证书、清单和 SHA-256，不保存 keystore 或口令；AAB 不会出现在公开下载清单。</p><p>macOS 仅生成客户端 ZIP；服务端仍限 Windows 与 Linux。浏览器不传递 Shell 命令。</p></aside>
   </section>
 
   <div class="actions"><button (click)="previewPlan()" [disabled]="busy || jobIsActive" type="button">构建前检查与预览</button><button *ngIf="canRetryPreview" (click)="previewPlan()" [disabled]="busy || jobIsActive" type="button">重试检查</button><button (click)="generate()" [disabled]="busy || jobIsActive" class="primary" type="button">显式生成</button><button *ngIf="jobIsActive" (click)="cancel()" class="danger" type="button">取消任务</button></div>

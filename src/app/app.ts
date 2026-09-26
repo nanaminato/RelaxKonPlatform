@@ -12,7 +12,7 @@ interface DownloadChange { action: string; fileName: string; detail: string; }
 interface JobLogEntry { timestamp: string; level: string; message: string; }
 interface PublisherPreview { paths: PublisherPaths; gitRoot?: string; head?: string; gitStatus?: string; presets: string[]; existingPackages: ExistingPackage[]; changes: OutputChange[]; warnings: string[]; preflightChecks: PreflightCheck[]; }
 interface PublisherJob { id: string; state: string; step: string; error?: string; affectedFiles: string[]; progressCurrent: number; progressTotal: number; cancellationRequested: boolean; downloadChanges: DownloadChange[]; logs: JobLogEntry[]; }
-interface PublisherPlan { paths: PublisherPaths; version: string; runtimes: string[]; clientRuntimes: string[]; serverRuntimes: string[]; buildClient: boolean; buildServer: boolean; includeChecksums: boolean; includeDescriptors: boolean; includeInstallers: boolean; onlyLatestDownloadable: boolean; historicalPackages: HistoryDecision[]; }
+interface PublisherPlan { paths: PublisherPaths; version: string; runtimes: string[]; clientRuntimes: string[]; serverRuntimes: string[]; buildClient: boolean; buildServer: boolean; includeChecksums: boolean; includeDescriptors: boolean; includeInstallers: boolean; importAndroidApk: boolean; importAndroidAab: boolean; onlyLatestDownloadable: boolean; historicalPackages: HistoryDecision[]; }
 
 @Component({ imports: [CommonModule, FormsModule], selector: 'app-root', styleUrl: './app.css', templateUrl: './app.html' })
 export class App implements OnInit, OnDestroy {
@@ -23,7 +23,7 @@ export class App implements OnInit, OnDestroy {
   readonly clientRuntimes = ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-arm64'];
   readonly serverRuntimes = ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64'];
   paths: PublisherPaths = { relaxKonOSPath: '', relaxKonServerPath: '', contentOutputPath: '' };
-  version = ''; selectedClientRuntimes = ['win-x64']; selectedServerRuntimes = ['win-x64']; buildClient = true; buildServer = true; includeChecksums = true; includeDescriptors = true; includeInstallers = false; onlyLatestDownloadable = false;
+  version = ''; selectedClientRuntimes = ['win-x64']; selectedServerRuntimes = ['win-x64']; buildClient = true; buildServer = true; includeChecksums = true; includeDescriptors = true; includeInstallers = false; importAndroidApk = false; importAndroidAab = false; onlyLatestDownloadable = false;
   histories: HistoryDecision[] = []; preview?: PublisherPreview; job?: PublisherJob; busy = false; message = '正在读取本机发布者设置…'; error = ''; canRetryPreview = false; realtimeConnected = false; liveLogs: JobLogEntry[] = []; previewInProgress = false;
 
   constructor(private readonly zone: NgZone, private readonly changeDetector: ChangeDetectorRef) { }
@@ -95,7 +95,7 @@ export class App implements OnInit, OnDestroy {
 
   private plan(): PublisherPlan {
     const runtimes = [...new Set([...this.selectedClientRuntimes, ...this.selectedServerRuntimes])];
-    return { paths: this.paths, version: this.version.trim(), runtimes, clientRuntimes: this.selectedClientRuntimes, serverRuntimes: this.selectedServerRuntimes, buildClient: this.buildClient, buildServer: this.buildServer, includeChecksums: this.includeChecksums, includeDescriptors: this.includeDescriptors, includeInstallers: this.includeInstallers, onlyLatestDownloadable: this.onlyLatestDownloadable, historicalPackages: this.histories };
+    return { paths: this.paths, version: this.version.trim(), runtimes, clientRuntimes: this.selectedClientRuntimes, serverRuntimes: this.selectedServerRuntimes, buildClient: this.buildClient, buildServer: this.buildServer, includeChecksums: this.includeChecksums, includeDescriptors: this.includeDescriptors, includeInstallers: this.includeInstallers, importAndroidApk: this.importAndroidApk, importAndroidAab: this.importAndroidAab, onlyLatestDownloadable: this.onlyLatestDownloadable, historicalPackages: this.histories };
   }
 
   private validatePlan(): boolean {
@@ -107,8 +107,8 @@ export class App implements OnInit, OnDestroy {
     }
     if (this.buildClient && !this.selectedClientRuntimes.length) { this.error = '至少选择一个客户端目标平台。'; return false; }
     if (this.buildServer && !this.selectedServerRuntimes.length) { this.error = '至少选择一个服务端目标平台。'; return false; }
-    if (!this.buildClient && !this.buildServer && !this.includeInstallers) {
-      this.error = '至少选择客户端 ZIP、服务端 ZIP 或复制安装器中的一项。';
+    if (!this.buildClient && !this.buildServer && !this.includeInstallers && !this.importAndroidApk && !this.importAndroidAab) {
+      this.error = '至少选择客户端 ZIP、服务端 ZIP、Android 导入或复制安装器中的一项。';
       return false;
     }
     return true;
@@ -171,7 +171,7 @@ export class App implements OnInit, OnDestroy {
     if (this.previewTimeout) window.clearTimeout(this.previewTimeout);
     this.previewTimeout = undefined;
     this.preview = preview;
-    this.histories = preview.existingPackages.filter(item => item.relativePath.endsWith('.zip')).map(item => ({ relativePath: item.relativePath, copyToOutput: false, isDownloadable: item.isDownloadable }));
+    this.histories = preview.existingPackages.filter(item => /\.(zip|apk|aab)$/i.test(item.relativePath)).map(item => ({ relativePath: item.relativePath, copyToOutput: false, isDownloadable: item.isDownloadable }));
     this.message = '检查通过；预览不会修改任何目录。';
     this.busy = false;
     this.previewInProgress = false;

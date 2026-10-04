@@ -1,2 +1,312 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #f5f7fb; font-family: Inter, "Segoe UI", sans-serif; }
+
+/* Scoped publisher workbench styles. */
+
+app-root {
+    display: block; }
+app-root main {
+    margin: auto; }
+app-root header {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #d8dee9; }
+app-root .eyebrow {
+    color: #2563eb;
+    font-size: .82rem;
+    font-weight: 700;
+    text-transform: uppercase
+; }
+app-root h1 {
+    margin: 5px 0 0; }
+app-root h2 {
+    margin-top: 0
+; }
+app-root .local, app-root .tag {
+    font-size: .8rem;
+    background: #e0edff;
+    color: #174ea6;
+    padding: 5px 8px;
+    border-radius: 99px
+}
+app-root .badges {
+    display: flex;
+    align-items: center;
+    gap: 8px
+; }
+app-root .realtime {
+    font-size: .8rem;
+    background: #dcfce7;
+    color: #166534;
+    padding: 5px 8px;
+    border-radius: 99px
+}
+app-root .realtime.offline {
+    background: #fff7ed;
+    color: #9a3412
+}
+app-root .notice {
+    padding: 12px 14px;
+    background: #edf6ef;
+    border-left: 4px solid #39814a
+; }
+app-root .error {
+    background: #fff0f0;
+    border-color: #bf2a2a;
+    color: #8d1e1e
+}
+app-root section {
+    background: #fff;
+    border: 1px solid #d8dee9;
+    margin-top: 20px; }
+app-root .grid {
+    display: grid; }
+app-root aside {
+    border-left: 1px solid #d8dee9;
+    padding-left: 22px;
+    color: #4b5563
+; }
+app-root label {
+    font-weight: 600;
+    margin: 12px 0 5px
+; }
+app-root fieldset {
+    border-radius: 7px; }
+app-root legend {
+    color: #334155;
+    font-size: .9rem;
+    font-weight: 700; }
+app-root .runtime-checks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)); }
+app-root .runtime-checks label {
+    font-weight: 500;
+    margin: 2px 0
+; }
+app-root .runtime-checks input {
+    margin-right: 7px
+}
+app-root .platform-note {
+    margin: .55rem 0 0;
+    color: var(--muted-text, #65727f);
+    font-size: .88rem;
+}
+app-root input:not([type=checkbox]), app-root select {
+    display: block;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid #aab4c5;
+    border-radius: 6px;
+    background: #fff;
+    font: inherit
+}
+app-root .checks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 14px
+; }
+app-root .checks label {
+    font-weight: 400;
+    margin: 0
+; }
+app-root .checks input {
+    margin-right: 7px
+; }
+app-root .actions {
+    display: flex;
+    margin-top: 20px
+; }
+app-root button {
+    border: 1px solid #64748b;
+    background: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer
+; }
+app-root .danger {
+    border-color: #b42318; }
+app-root button:disabled {
+    opacity: .55; }
+app-root table {
+    width: 100%;
+    border-collapse: collapse; }
+app-root th, app-root td {
+    text-align: left;
+    padding: 9px;
+    border-bottom: 1px solid #e5e7eb;
+    vertical-align: top;
+    word-break: break-word
+}
+app-root th {
+    color: #4b5563
+; }
+app-root .meta, app-root footer {
+    color: #586274;
+    font-size: .9rem
+}
+app-root .warnings {
+    color: #9a5b00
+; }
+app-root .preflight {
+    list-style: none;
+    margin: 14px 0;
+    padding: 0;
+    display: grid;
+    gap: 6px
+}
+app-root .preflight li {
+    color: #1f5130
+; }
+app-root .preflight span {
+    display: inline-block;
+    width: 22px;
+    color: #16803c;
+    font-weight: 800
+}
+app-root .preflight li.failed, app-root .preflight li.failed span {
+    color: #b42318
+}
+app-root .progress {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #dbe5f2
+}
+app-root .progress div {
+    height: 100%;
+    border-radius: inherit;
+    background: #2563eb;
+    transition: width .25s ease
+}
+app-root .job-log {
+    max-height: 360px;
+    overflow: auto;
+    margin: 12px 0 0;
+    background: #111827;
+    color: #d1d5db;
+    font-family: Consolas, "Cascadia Mono", monospace;
+    font-size: .82rem;
+    line-height: 1.55;
+    list-style: none
+; }
+app-root .live-log-section {
+    border-color: #a8c7f0
+}
+app-root .log-empty {
+    margin: 12px 0 0;
+    border: 1px dashed #aab4c5;
+    border-radius: 7px;
+    color: #586274
+; }
+app-root .job-log li {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 10px;
+    white-space: pre-wrap;
+    word-break: break-word
+}
+app-root .job-log time {
+    color: #94a3b8
+}
+app-root .job-log .log-error {
+    color: #fca5a5
+}
+app-root .job-log .log-warning {
+    color: #fcd34d
+}
+app-root .job-log .log-success {
+    color: #86efac
+}
+
+@media(max-width:720px) {
+app-root header, app-root .grid {
+        display: block
+    }
+app-root .badges {
+        margin-top: 12px
+    ; }
+app-root aside {
+        border-top: 1px solid #d8dee9; }
+app-root .checks {
+        grid-template-columns: 1fr
+    ; }
+app-root .runtime-checks {
+        grid-template-columns: 1fr
+    ; }
+
+
+}
+app-root { color: #24334a; }
+app-root main { max-width: 1200px; padding-top: 32px; }
+app-root header { align-items: center; border: 0; padding-bottom: 10px; gap: 24px; }
+app-root h1 { display: flex; align-items: center; gap: 14px; font-size: 2rem; letter-spacing: -.04em; }
+app-root .brand-icon { display: inline-flex; padding: 11px; border-radius: 14px; background: #2357d6; color: white; box-shadow: 0 5px 16px #2357d628; }
+app-root .subtitle, app-root .section-description { color: #65748b; font-size: .9rem; line-height: 1.7; margin: 10px 0 16px; }
+app-root .eyebrow { letter-spacing: .04em; }
+app-root .badges { flex-wrap: wrap; justify-content: flex-end; }
+app-root .realtime::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; }
+app-root .notice { display: flex; align-items: center; gap: 10px; border-radius: 9px; line-height: 1.6; }
+app-root .workflow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 24px 0; }
+app-root .workflow a { display: flex; align-items: center; gap: 10px; padding: 13px 16px; border: 1px solid #dce4ef; border-radius: 9px; background: #ffffffb3; text-decoration: none; color: #455873; font-size: .9rem; font-weight: 600; }
+app-root .workflow span { color: #285ad5; font-size: .78rem; background: #eaf0ff; border-radius: 6px; padding: 4px 6px; }
+app-root section { padding: 26px; border-color: #dce4ef; border-radius: 14px; box-shadow: 0 4px 18px #20345b05; scroll-margin-top: 95px; }
+app-root h2 { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; font-size: 1.08rem; }
+app-root h2 app-icon { color: #285ad5; }
+app-root h3 { font-size: .88rem; margin: 22px 0 10px; color: #51617a; }
+app-root .field-label { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: .9rem; }
+app-root .field-label app-icon { color: #6c7e98; }
+app-root .field-tag { margin-left: auto; border-radius: 5px; padding: 2px 7px; font-size: .72rem; font-weight: 500; background: #eef2f7; color: #66748a; }
+app-root .field-tag.output { color: #2254b1; background: #eaf0ff; }
+app-root label small { display: block; font-weight: 400; font-size: .76rem; color: #6b7b92; margin-top: 6px; line-height: 1.5; }
+app-root input:not([type=checkbox]) { padding: 12px; border-color: #ccd6e4; background: #fcfdff; transition: border-color .15s; }
+app-root #paths input { font-family: Consolas, 'Cascadia Mono', monospace; font-size: .88rem; }
+app-root input[type=checkbox] { accent-color: #285ad5; width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+app-root input:focus-visible, app-root button:focus-visible, app-root a:focus-visible { outline: 3px solid #92b4ff; outline-offset: 3px; }
+app-root .grid { grid-template-columns: minmax(0, 1fr) 280px; gap: 28px; }
+app-root aside { background: #f7f9fe; border: 1px solid #e2e9f4; border-radius: 10px; padding: 20px; font-size: .83rem; line-height: 1.8; align-self: start; }
+app-root .plan-summary { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 18px; padding-bottom: 18px; border-bottom: 1px solid #e0e7f1; }
+app-root .plan-summary strong { color: #263f68; overflow-wrap: anywhere; text-align: right; max-width: 150px; }
+app-root .preset { background: #e9effc; color: #34599d; padding: 7px 10px; border-radius: 6px; }
+app-root fieldset { border: 0; padding: 0; margin: 22px 0 8px; min-width: 0; }
+app-root legend { padding: 0; margin-bottom: 10px; }
+app-root .runtime-checks { gap: 8px; }
+app-root .runtime-checks label { display: flex; align-items: center; gap: 9px; padding: 11px; border: 1px solid #dce4ef; border-radius: 8px; font-size: .86rem; cursor: pointer; }
+app-root .runtime-checks label:has(input:checked), app-root .checks label:has(input:checked) { border-color: #a4bef4; background: #f0f5ff; }
+app-root .runtime-checks input, app-root .checks input { margin: 0; }
+app-root .runtime-checks small { margin-top: 2px; font-size: .72rem; }
+app-root .runtime-checks app-icon { color: #627998; }
+app-root .checks { gap: 8px; }
+app-root .checks label { display: flex; align-items: center; gap: 9px; border: 1px solid #e0e7f0; padding: 11px; border-radius: 8px; font-size: .84rem; line-height: 1.5; cursor: pointer; }
+app-root .actions { position: sticky; top: 12px; z-index: 2; flex-wrap: wrap; background: #ffffffed; border: 1px solid #dce4ef; border-radius: 12px; padding: 14px; box-shadow: 0 6px 24px #1f355712; backdrop-filter: blur(12px); }
+app-root button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-color: #c9d4e4; color: #3e526f; padding: 11px 18px; border-radius: 8px; font-size: .9rem; }
+app-root button:hover:not(:disabled), app-root .workflow a:hover { background: #edf3ff; border-color: #94b2ee; }
+app-root button.primary { background: #285ad5; border-color: #285ad5; color: #fff; margin-left: auto; }
+app-root button.primary:hover:not(:disabled) { background: #1b45b0; }
+app-root button.danger { color: #b42318; }
+app-root button:disabled { cursor: not-allowed; }
+app-root th { background: #f5f8fc; font-weight: 600; white-space: nowrap; }
+app-root th, app-root td { padding: 12px 10px; line-height: 1.6; }
+app-root .preflight li { background: #f0f8f3; padding: 10px 12px; border-radius: 7px; font-size: .88rem; overflow-wrap: anywhere; }
+app-root .preflight li.failed { background: #fff2f1; }
+app-root .meta { overflow-wrap: anywhere; line-height: 1.7; }
+app-root .warnings { background: #fff8e8; padding: 14px 14px 14px 32px; border-radius: 8px; font-size: .88rem; }
+app-root .count { margin-left: auto; font-size: .75rem; font-weight: 500; border-radius: 5px; background: #eef3fa; color: #637794; padding: 4px 8px; }
+app-root .log-empty { text-align: center; padding: 32px 16px; background: #f8faff; border-color: #d2deee; }
+app-root .job-log { padding: 16px; border-radius: 10px; }
+app-root footer { margin-top: 24px; text-align: center; line-height: 1.8; font-size: .8rem; }
+@media(max-width: 800px) {
+app-root .grid { grid-template-columns: 1fr; }
+app-root aside { margin-top: 0; }
+app-root header { align-items: start; }
+app-root .workflow a { padding: 10px; gap: 6px; font-size: .8rem; } }
+@media(max-width: 520px) {
+app-root main { padding: 20px 12px 32px; }
+app-root section { padding: 18px; }
+app-root h1 { font-size: 1.7rem; }
+app-root .workflow { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+app-root .badges { justify-content: start; }
+app-root .actions { top: 6px; padding: 10px; gap: 8px; }
+app-root button { flex: 1 1 auto; padding: 10px; }
+app-root .actions button.primary { margin-left: 0; }
+app-root table { font-size: .78rem; }
+app-root th, app-root td { padding: 8px 4px; } }

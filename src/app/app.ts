@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Icon } from './icon';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 
 interface PublisherPaths { relaxKonOSPath: string; relaxKonServerPath: string; contentOutputPath: string; }
@@ -12,9 +13,9 @@ interface DownloadChange { action: string; fileName: string; detail: string; }
 interface JobLogEntry { timestamp: string; level: string; message: string; }
 interface PublisherPreview { paths: PublisherPaths; gitRoot?: string; head?: string; gitStatus?: string; presets: string[]; existingPackages: ExistingPackage[]; changes: OutputChange[]; warnings: string[]; preflightChecks: PreflightCheck[]; }
 interface PublisherJob { id: string; state: string; step: string; error?: string; affectedFiles: string[]; progressCurrent: number; progressTotal: number; cancellationRequested: boolean; downloadChanges: DownloadChange[]; logs: JobLogEntry[]; }
-interface PublisherPlan { paths: PublisherPaths; version: string; runtimes: string[]; clientRuntimes: string[]; serverRuntimes: string[]; buildClient: boolean; buildServer: boolean; includeChecksums: boolean; includeDescriptors: boolean; includeInstallers: boolean; importAndroidApk: boolean; importAndroidAab: boolean; onlyLatestDownloadable: boolean; historicalPackages: HistoryDecision[]; }
+interface PublisherPlan { paths: PublisherPaths; version: string; runtimes: string[]; clientRuntimes: string[]; serverRuntimes: string[]; buildClient: boolean; buildServer: boolean; includeChecksums: boolean; includeDescriptors: boolean; importAndroidApk: boolean; importAndroidAab: boolean; onlyLatestDownloadable: boolean; historicalPackages: HistoryDecision[]; }
 
-@Component({ imports: [CommonModule, FormsModule], selector: 'app-root', styleUrl: './app.css', templateUrl: './app.html' })
+@Component({ imports: [CommonModule, FormsModule, Icon], selector: 'app-root', styleUrl: './app.css', templateUrl: './app.html' })
 export class App implements OnInit, OnDestroy {
   private readonly api = 'http://127.0.0.1:5112/api/publisher';
   private readonly hubUrl = 'http://127.0.0.1:5112/hubs/publisher';
@@ -23,13 +24,21 @@ export class App implements OnInit, OnDestroy {
   readonly clientRuntimes = ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-arm64'];
   readonly serverRuntimes = ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64'];
   paths: PublisherPaths = { relaxKonOSPath: '', relaxKonServerPath: '', contentOutputPath: '' };
-  version = ''; selectedClientRuntimes = ['win-x64']; selectedServerRuntimes = ['win-x64']; buildClient = true; buildServer = true; includeChecksums = true; includeDescriptors = true; includeInstallers = false; importAndroidApk = false; importAndroidAab = false; onlyLatestDownloadable = false;
+  version = ''; selectedClientRuntimes = ['win-x64']; selectedServerRuntimes = ['win-x64']; buildClient = true; buildServer = true; includeChecksums = true; includeDescriptors = true; importAndroidApk = false; importAndroidAab = false; onlyLatestDownloadable = false;
   histories: HistoryDecision[] = []; preview?: PublisherPreview; job?: PublisherJob; busy = false; message = '正在读取本机发布者设置…'; error = ''; canRetryPreview = false; realtimeConnected = false; liveLogs: JobLogEntry[] = []; previewInProgress = false;
 
   constructor(private readonly zone: NgZone, private readonly changeDetector: ChangeDetectorRef) { }
 
   get progressPercent(): number { return this.job?.progressTotal ? Math.round(this.job.progressCurrent / this.job.progressTotal * 100) : 0; }
   get jobIsActive(): boolean { return this.job !== undefined && ['queued', 'running'].includes(this.job.state); }
+  runtimeName(runtime: string): string {
+    const platform = runtime.startsWith('win') ? 'Windows' : runtime.startsWith('linux') ? 'Linux' : 'macOS';
+    return `${platform} · ${runtime.endsWith('arm64') ? 'ARM64' : 'x64'}`;
+  }
+  runtimeIcon(runtime: string): string { return runtime.startsWith('win') ? 'windows' : runtime.startsWith('linux') ? 'linux' : 'apple'; }
+  jobStateName(state: string): string {
+    return ({ queued: '排队中', running: '正在生成', succeeded: '生成成功', failed: '生成失败', cancelled: '已取消' } as Record<string, string>)[state] || state;
+  }
 
   async ngOnInit(): Promise<void> {
     try {
@@ -95,7 +104,7 @@ export class App implements OnInit, OnDestroy {
 
   private plan(): PublisherPlan {
     const runtimes = [...new Set([...this.selectedClientRuntimes, ...this.selectedServerRuntimes])];
-    return { paths: this.paths, version: this.version.trim(), runtimes, clientRuntimes: this.selectedClientRuntimes, serverRuntimes: this.selectedServerRuntimes, buildClient: this.buildClient, buildServer: this.buildServer, includeChecksums: this.includeChecksums, includeDescriptors: this.includeDescriptors, includeInstallers: this.includeInstallers, importAndroidApk: this.importAndroidApk, importAndroidAab: this.importAndroidAab, onlyLatestDownloadable: this.onlyLatestDownloadable, historicalPackages: this.histories };
+    return { paths: this.paths, version: this.version.trim(), runtimes, clientRuntimes: this.selectedClientRuntimes, serverRuntimes: this.selectedServerRuntimes, buildClient: this.buildClient, buildServer: this.buildServer, includeChecksums: this.includeChecksums, includeDescriptors: this.includeDescriptors, importAndroidApk: this.importAndroidApk, importAndroidAab: this.importAndroidAab, onlyLatestDownloadable: this.onlyLatestDownloadable, historicalPackages: this.histories };
   }
 
   private validatePlan(): boolean {
@@ -107,8 +116,8 @@ export class App implements OnInit, OnDestroy {
     }
     if (this.buildClient && !this.selectedClientRuntimes.length) { this.error = '至少选择一个客户端目标平台。'; return false; }
     if (this.buildServer && !this.selectedServerRuntimes.length) { this.error = '至少选择一个服务端目标平台。'; return false; }
-    if (!this.buildClient && !this.buildServer && !this.includeInstallers && !this.importAndroidApk && !this.importAndroidAab) {
-      this.error = '至少选择客户端 ZIP、服务端 ZIP、Android 导入或复制安装器中的一项。';
+    if (!this.buildClient && !this.buildServer && !this.importAndroidApk && !this.importAndroidAab) {
+      this.error = '至少选择客户端 ZIP、服务端 ZIP、Android 导入中的一项。';
       return false;
     }
     return true;

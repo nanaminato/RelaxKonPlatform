@@ -1,65 +1,64 @@
 <main>
   <header>
-    <div><p class="eyebrow">RelaxKon · 本机维护者工具</p><h1>发布工作台</h1></div>
-    <div class="badges"><span class="local">仅监听本机回环地址</span><span class="realtime" [class.offline]="!realtimeConnected">{{ realtimeConnected ? 'SignalR 已连接' : 'SignalR 未连接' }}</span></div>
+    <div><p class="eyebrow">RelaxKon · 本机维护者工具</p><h1><span class="brand-icon"><app-icon name="package" /></span>发布工作台</h1><p class="subtitle">配置发布计划，检查差异，生成独立交付物。</p></div>
+    <div class="badges"><span class="local">仅本机访问</span><span class="realtime" [class.offline]="!realtimeConnected">{{ realtimeConnected ? '实时服务已连接' : '实时服务未连接' }}</span></div>
   </header>
-  <p [class.error]="error" class="notice">{{ error || message }}</p>
+  <p [class.error]="error" class="notice" role="status" aria-live="polite"><app-icon [name]="error ? 'info' : 'check'" /><span>{{ error || message }}</span></p><nav class="workflow" aria-label="发布流程"><a href="#paths"><span>01</span>配置路径</a><a href="#plan"><span>02</span>选择内容</a><a href="#preview"><span>03</span>检查差异</a><a href="#logs"><span>04</span>查看执行</a></nav>
 
-  <section>
-    <h2>1. 本机绝对路径</h2>
-    <label>RelaxKonOS 源码<input [(ngModel)]="paths.relaxKonOSPath" placeholder="必须包含 RelaxKonOS.sln"></label>
-    <label>RelaxKonServer 只读来源<input [(ngModel)]="paths.relaxKonServerPath" placeholder="必须包含 Content"></label>
-    <label>独立 Content 输出目录<input [(ngModel)]="paths.contentOutputPath" placeholder="不得位于来源 Content 内"></label>
+  <section id="paths">
+    <h2><app-icon name="folder" /> 本机绝对路径</h2><p class="section-description">指定构建来源与生成位置。路径会保存在当前浏览器中。</p>
+    <label><span class="field-label"><app-icon name="code" />RelaxKonOS 源码<span class="field-tag">构建输入</span></span><input [(ngModel)]="paths.relaxKonOSPath" placeholder="必须包含 RelaxKonOS.sln"><small>源码目录必须包含 RelaxKonOS.sln。</small></label>
+    <label><span class="field-label"><app-icon name="server" />RelaxKonServer 来源<span class="field-tag">只读</span></span><input [(ngModel)]="paths.relaxKonServerPath" placeholder="必须包含 Content"><small>从此目录读取现有下载清单与历史包。</small></label>
+    <label><span class="field-label"><app-icon name="folder" />独立 Content 输出目录<span class="field-tag output">生成位置</span></span><input [(ngModel)]="paths.contentOutputPath" placeholder="不得位于来源 Content 内"><small>使用独立目录，不能位于来源 Content 内。</small></label>
   </section>
 
-  <section class="grid">
+  <section class="grid" id="plan">
     <div>
-      <h2>2. 本次发布计划</h2>
+      <h2><app-icon name="package" /> 本次发布计划</h2><p class="section-description">先输入版本，再选择要生成的包与目标平台。</p>
       <label>版本号<input [(ngModel)]="version" (ngModelChange)="preview = undefined" placeholder="例如 0.1.2"></label>
       <fieldset><legend>客户端目标平台（可多选）</legend><div class="runtime-checks">
-        <label *ngFor="let runtime of clientRuntimes"><input type="checkbox" [checked]="isClientRuntimeSelected(runtime)" (change)="toggleClientRuntime(runtime, $any($event.target).checked)">{{ runtime }}</label>
+        <label *ngFor="let runtime of clientRuntimes"><input type="checkbox" [checked]="isClientRuntimeSelected(runtime)" (change)="toggleClientRuntime(runtime, $any($event.target).checked)"><app-icon [name]="runtimeIcon(runtime)" /><span>{{ runtimeName(runtime) }}<small>{{ runtime }}</small></span></label>
       </div><p class="platform-note">macOS 客户端仅提供 Apple Silicon（osx-arm64）便携 ZIP。</p></fieldset>
       <fieldset><legend>服务端目标平台（可多选）</legend><div class="runtime-checks">
-        <label *ngFor="let runtime of serverRuntimes"><input type="checkbox" [checked]="isServerRuntimeSelected(runtime)" (change)="toggleServerRuntime(runtime, $any($event.target).checked)">{{ runtime }}</label>
+        <label *ngFor="let runtime of serverRuntimes"><input type="checkbox" [checked]="isServerRuntimeSelected(runtime)" (change)="toggleServerRuntime(runtime, $any($event.target).checked)"><app-icon [name]="runtimeIcon(runtime)" /><span>{{ runtimeName(runtime) }}<small>{{ runtime }}</small></span></label>
       </div></fieldset>
-      <div class="checks">
+      <h3>生成内容与下载策略</h3><div class="checks">
         <label><input [(ngModel)]="buildClient" type="checkbox">客户端 ZIP</label>
         <label><input [(ngModel)]="buildServer" type="checkbox">服务端 ZIP</label>
         <label><input [(ngModel)]="includeChecksums" type="checkbox">SHA-256 文件</label>
         <label><input [(ngModel)]="includeDescriptors" type="checkbox">发布描述</label>
-        <label><input [(ngModel)]="includeInstallers" type="checkbox">复制安装器</label>
         <label><input [(ngModel)]="importAndroidApk" type="checkbox">导入已签名 Android APK（公开下载）</label>
         <label><input [(ngModel)]="importAndroidAab" type="checkbox">归档已签名 Android AAB（仅 Play 提交）</label>
         <label><input [(ngModel)]="onlyLatestDownloadable" type="checkbox">仅最新版本可下载</label>
       </div>
     </div>
-    <aside><h2>固定构建预设</h2><p>Release · 自包含 · 所选运行时</p><p>Android 只从 appsettings.Local.json 配置的受控目录导入。发布者会核验 APK/AAB 签名、证书、清单和 SHA-256，不保存 keystore 或口令；AAB 不会出现在公开下载清单。</p><p>macOS 仅生成客户端 ZIP；服务端仍限 Windows 与 Linux。浏览器不传递 Shell 命令。</p></aside>
+    <aside><h2><app-icon name="info" /> 计划摘要</h2><div class="plan-summary"><span>发布版本</span><strong>{{ version || '待填写' }}</strong><span>客户端目标</span><strong>{{ buildClient ? selectedClientRuntimes.length : 0 }} 个平台</strong><span>服务端目标</span><strong>{{ buildServer ? selectedServerRuntimes.length : 0 }} 个平台</strong></div><h3>固定构建预设</h3><p class="preset">Release · 自包含</p><p>Android 只从 appsettings.Local.json 配置的受控目录导入。发布者会核验 APK/AAB 签名、证书、清单和 SHA-256，不保存 keystore 或口令；AAB 不会出现在公开下载清单。</p><p>macOS 仅生成客户端 ZIP；服务端仍限 Windows 与 Linux。浏览器不传递 Shell 命令。</p></aside>
   </section>
 
-  <div class="actions"><button (click)="previewPlan()" [disabled]="busy || jobIsActive" type="button">构建前检查与预览</button><button *ngIf="canRetryPreview" (click)="previewPlan()" [disabled]="busy || jobIsActive" type="button">重试检查</button><button (click)="generate()" [disabled]="busy || jobIsActive" class="primary" type="button">显式生成</button><button *ngIf="jobIsActive" (click)="cancel()" class="danger" type="button">取消任务</button></div>
+  <div class="actions"><button (click)="previewPlan()" [disabled]="busy || jobIsActive" type="button"><app-icon name="search" />{{ previewInProgress ? '正在检查…' : '检查与预览' }}</button><button *ngIf="canRetryPreview" (click)="previewPlan()" [disabled]="busy || jobIsActive" type="button"><app-icon name="history" />重试检查</button><button (click)="generate()" [disabled]="busy || jobIsActive" class="primary" type="button"><app-icon name="play" />{{ jobIsActive ? '正在生成…' : '生成到输出目录' }}</button><button *ngIf="jobIsActive" (click)="cancel()" class="danger" type="button"><app-icon name="stop" />取消任务</button></div>
 
-  <section *ngIf="preview as current">
-    <h2>3. 构建前检查与输出差异</h2>
+  <section *ngIf="preview as current" id="preview">
+    <h2><app-icon name="shield" /> 构建前检查与输出差异</h2>
     <p class="meta">Git：{{ current.gitRoot || '不可用' }} · HEAD：{{ current.head || '不可用' }} · 状态：{{ current.gitStatus || '干净' }}</p>
     <ul class="preflight"><li *ngFor="let check of current.preflightChecks" [class.failed]="!check.passed"><span>{{ check.passed ? '✓' : '×' }}</span><strong>{{ check.name }}</strong>：{{ check.detail }}</li></ul>
     <ul class="warnings" *ngIf="current.warnings.length"><li *ngFor="let warning of current.warnings">{{ warning }}</li></ul>
     <table><thead><tr><th>动作</th><th>相对输出路径</th><th>原因</th></tr></thead><tbody><tr *ngFor="let change of current.changes"><td><span class="tag">{{ change.action }}</span></td><td>{{ change.relativePath }}</td><td>{{ change.reason }}</td></tr></tbody></table>
   </section>
 
-  <section *ngIf="histories.length"><h2>历史包策略</h2><p>来源目录始终只读。勾选后才复制到独立输出；公开下载与复制可分别控制。</p><table><thead><tr><th>复制</th><th>公开下载</th><th>来源相对路径</th></tr></thead><tbody><tr *ngFor="let history of histories"><td><input [(ngModel)]="history.copyToOutput" type="checkbox"></td><td><input [(ngModel)]="history.isDownloadable" [disabled]="!history.copyToOutput" type="checkbox"></td><td>{{ history.relativePath }}</td></tr></tbody></table></section>
+  <section *ngIf="histories.length"><h2><app-icon name="history" /> 历史包策略</h2><p>来源目录始终只读。勾选后才复制到独立输出；公开下载与复制可分别控制。</p><table><thead><tr><th>复制</th><th>公开下载</th><th>来源相对路径</th></tr></thead><tbody><tr *ngFor="let history of histories"><td><input [attr.aria-label]="'复制 ' + history.relativePath" [(ngModel)]="history.copyToOutput" type="checkbox"></td><td><input [attr.aria-label]="'公开下载 ' + history.relativePath" [(ngModel)]="history.isDownloadable" [disabled]="!history.copyToOutput" type="checkbox"></td><td>{{ history.relativePath }}</td></tr></tbody></table></section>
 
   <section *ngIf="job as currentJob">
-    <h2>任务进度</h2><p><strong>{{ currentJob.state }}</strong> · {{ currentJob.step }}</p>
-    <div class="progress" *ngIf="currentJob.progressTotal"><div [style.width.%]="progressPercent"></div></div><p class="meta" *ngIf="currentJob.progressTotal">{{ currentJob.progressCurrent }} / {{ currentJob.progressTotal }}（{{ progressPercent }}%）</p>
+    <h2><app-icon name="play" /> 任务进度</h2><p><strong class="tag">{{ jobStateName(currentJob.state) }}</strong> · {{ currentJob.step }}</p>
+    <div class="progress" *ngIf="currentJob.progressTotal" role="progressbar" [attr.aria-valuenow]="progressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="生成进度"><div [style.width.%]="progressPercent"></div></div><p class="meta" *ngIf="currentJob.progressTotal">{{ currentJob.progressCurrent }} / {{ currentJob.progressTotal }}（{{ progressPercent }}%）</p>
     <ul *ngIf="currentJob.affectedFiles.length"><li *ngFor="let file of currentJob.affectedFiles">{{ file }}</li></ul>
   </section>
 
-  <section class="live-log-section">
-    <h2>实时执行日志</h2><p class="meta">{{ previewInProgress ? '正在接收预览检查日志' : '通过 SignalR 实时推送' }}，最多保留最近 1,000 条。</p>
+  <section class="live-log-section" id="logs">
+    <h2><app-icon name="log" /> 实时执行日志<span class="count">{{ liveLogs.length }} 条</span></h2><p class="meta">{{ previewInProgress ? '正在接收预览检查日志' : '通过 SignalR 实时推送' }}，最多保留最近 1,000 条。</p>
     <p *ngIf="!liveLogs.length" class="log-empty">等待开始构建前检查或生成任务…</p>
     <ol *ngIf="liveLogs.length" class="job-log" aria-live="polite"><li *ngFor="let entry of liveLogs" [class.log-error]="entry.level === 'error'" [class.log-warning]="entry.level === 'warning'" [class.log-success]="entry.level === 'success'"><time>{{ entry.timestamp | date:'HH:mm:ss' }}</time><span>{{ entry.message }}</span></li></ol>
   </section>
 
-  <section *ngIf="job?.state === 'succeeded'"><h2>4. Downloads/downloads.json 变更</h2><p *ngIf="!job?.downloadChanges?.length" class="meta">下载清单内容没有变化。</p><table *ngIf="job?.downloadChanges?.length"><thead><tr><th>动作</th><th>文件</th><th>说明</th></tr></thead><tbody><tr *ngFor="let change of job?.downloadChanges"><td><span class="tag">{{ change.action }}</span></td><td>{{ change.fileName }}</td><td>{{ change.detail }}</td></tr></tbody></table></section>
+  <section *ngIf="job?.state === 'succeeded'"><h2><app-icon name="check" /> 下载清单变更</h2><p *ngIf="!job?.downloadChanges?.length" class="meta">下载清单内容没有变化。</p><table *ngIf="job?.downloadChanges?.length"><thead><tr><th>动作</th><th>文件</th><th>说明</th></tr></thead><tbody><tr *ngFor="let change of job?.downloadChanges"><td><span class="tag">{{ change.action }}</span></td><td>{{ change.fileName }}</td><td>{{ change.detail }}</td></tr></tbody></table></section>
   <footer>不读取、不显示也不写入 Docs、Faq 或 Releases；完成后请自行检查独立输出，再手动替换官网 Content。</footer>
 </main>

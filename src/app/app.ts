@@ -13,9 +13,20 @@ interface DownloadChange { action: string; fileName: string; detail: string; }
 interface JobLogEntry { timestamp: string; level: string; message: string; }
 interface PublisherPreview { paths: PublisherPaths; gitRoot?: string; head?: string; gitStatus?: string; presets: string[]; existingPackages: ExistingPackage[]; changes: OutputChange[]; warnings: string[]; preflightChecks: PreflightCheck[]; }
 interface PublisherJob { id: string; state: string; step: string; error?: string; affectedFiles: string[]; progressCurrent: number; progressTotal: number; cancellationRequested: boolean; downloadChanges: DownloadChange[]; logs: JobLogEntry[]; }
-interface PublisherPlan { paths: PublisherPaths; version: string; runtimes: string[]; clientRuntimes: string[]; serverRuntimes: string[]; buildClient: boolean; buildServer: boolean; includeChecksums: boolean; includeDescriptors: boolean; importAndroidApk: boolean; importAndroidAab: boolean; onlyLatestDownloadable: boolean; historicalPackages: { relativePath: string; copyToOutput: boolean; isDownloadable: boolean }[]; }
+interface ModuleSelection { moduleId: string; rids: string[]; }
+interface PublisherModule extends ModuleSelection { name: string; }
+interface PublisherPlan { paths: PublisherPaths; version: string; runtimes: string[]; clientRuntimes: string[]; serverRuntimes: string[]; buildClient: boolean; buildServer: boolean; includeChecksums: boolean; includeDescriptors: boolean; importAndroidApk: boolean; importAndroidAab: boolean; onlyLatestDownloadable: boolean; modules: ModuleSelection[]; historicalPackages: { relativePath: string; copyToOutput: boolean; isDownloadable: boolean }[]; }
 type ChangeFilter = 'all' | '新增' | '替换' | '复制' | '隐藏';
 type LogFilter = 'all' | 'warning' | 'error';
+type ReleaseTab = 'version' | 'module';
+interface ReleaseDraft {
+  version: string;
+  output: string;
+  preview?: PublisherPreview;
+  stale: boolean;
+  previewAt: string;
+  revision: number;
+}
 interface StepView { id: string; no: string; title: string; hint: string; done: boolean; active: boolean; failed: boolean; }
 
 @Component({ imports: [CommonModule, FormsModule, Icon], selector: 'app-root', styleUrl: './app.css', templateUrl: './app.html' })
@@ -25,6 +36,12 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
   private hub?: HubConnection;
   private previewTimeout?: number;
   private detachScroll?: () => void;
+  private discoveryRequest = 0;
+  private previewRevision = 0;
+  private readonly drafts: Record<ReleaseTab, ReleaseDraft> = {
+    version: { version: '', output: '', stale: false, previewAt: '', revision: 0 },
+    module: { version: '', output: '', stale: false, previewAt: '', revision: 0 },
+  };
   private scrollLogsPending = false;
   private readonly stepMeta = [
     { id: 'paths', no: '01', title: '配置路径' },
@@ -40,35 +57,84 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
   readonly clientRuntimes = ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64', 'osx-arm64'];
   readonly serverRuntimes = ['win-x64', 'win-arm64', 'linux-x64', 'linux-arm64'];
   paths: PublisherPaths = { relaxKonOSPath: '', relaxKonServerPath: '', contentOutputPath: '' };
-  version = ''; selectedClientRuntimes = ['win-x64']; selectedServerRuntimes = ['win-x64']; buildClient = true; buildServer = true; includeChecksums = true; includeDescriptors = true; importAndroidApk = false; importAndroidAab = false; onlyLatestDownloadable = false;
-  histories: HistoryRow[] = []; preview?: PublisherPreview; previewStale = false; previewAt = ''; job?: PublisherJob;
+  activeTab: ReleaseTab = 'version';
+  jobTab: ReleaseTab = 'version';
+  selectedClientRuntimes = ['win-x64']; selectedServerRuntimes = ['win-x64']; buildClient = true; buildServer = true; includeChecksums = true; includeDescriptors = true; importAndroidApk = false; importAndroidAab = false; onlyLatestDownloadable = false;
+  histories: HistoryRow[] = []; job?: PublisherJob;
+  modules: PublisherModule[] = [];
+  moduleSelections: ModuleSelection[] = [];
+  discoveringModules = false;
+  moduleDiscoveryError = '';
   busy = false; message = '正在读取本机发布者设置…'; error = ''; realtimeConnected = false; noticeTone: 'info' | 'ok' | 'warn' = 'info';
   liveLogs: JobLogEntry[] = []; previewInProgress = false;
   activeStep = 'paths'; historyQuery = ''; changeQuery = ''; changeFilter: ChangeFilter = 'all'; logFilter: LogFilter = 'all'; autoFollowLogs = true; pendingReplacements = 0;
 
   constructor(private readonly zone: NgZone, private readonly changeDetector: ChangeDetectorRef) { }
 
+  get isModuleRelease(): boolean { return this.activeTab === 'module'; }
+  private get draft(): ReleaseDraft { return this.drafts[this.activeTab]; }
+  get version(): string { return this.draft.version; }
+  set version(value: string) { this.draft.version = value; }
+  get outputPath(): string { return this.draft.output; }
+  set outputPath(value: string) { this.draft.output = value; }
+  get preview(): PublisherPreview | undefined { return this.draft.preview; }
+  get previewStale(): boolean { return this.draft.stale; }
+  get previewAt(): string { return this.draft.previewAt; }
+  get outputMatchesOtherTab(): boolean {
+    const output = this.normalizePath(this.outputPath);
+    return !!output && output === this.normalizePath(this.drafts[this.isModuleRelease ? 'version' : 'module'].output);
+  }
+
+  selectReleaseTab(tab: ReleaseTab): void {
+    if (this.busy || this.activeTab === tab) return;
+    this.activeTab = tab;
+    this.error = '';
+    this.changeFilter = 'all';
+    this.changeQuery = '';
+    if (this.jobIsActive) return;
+    this.noticeTone = 'info';
+    this.message = this.actionStateHint;
+  }
+
+  onTabKey(event: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) || this.busy) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 'version' : event.key === 'End' ? 'module' : this.isModuleRelease ? 'version' : 'module';
+    this.selectReleaseTab(next);
+    document.getElementById('release-tab-' + next)?.focus();
+  }
+
   get progressPercent(): number { return this.job?.progressTotal ? Math.round(this.job.progressCurrent / this.job.progressTotal * 100) : 0; }
   get jobIsActive(): boolean { return this.job !== undefined && ['queued', 'running'].includes(this.job.state); }
-  get pathsConfigured(): boolean { return [this.paths.relaxKonOSPath, this.paths.relaxKonServerPath, this.paths.contentOutputPath].every(value => value.trim().length > 0); }
+  get pathsConfigured(): boolean { return [this.paths.relaxKonOSPath, this.paths.relaxKonServerPath, this.outputPath].every(value => value.trim().length > 0); }
   get outputOverlapsSource(): boolean {
     const source = this.normalizePath(this.paths.relaxKonServerPath);
-    const output = this.normalizePath(this.paths.contentOutputPath);
+    const output = this.normalizePath(this.outputPath);
     if (!source || !output) return false;
     return output === `${source}/content` || output.startsWith(`${source}/content/`);
   }
-  get versionValid(): boolean { return /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/.test(this.version.trim()); }
-  get targetCount(): number { return (this.buildClient ? this.selectedClientRuntimes.length : 0) + (this.buildServer ? this.selectedServerRuntimes.length : 0); }
-  get outputCount(): number { return [this.buildClient, this.buildServer, this.includeChecksums, this.includeDescriptors, this.importAndroidApk, this.importAndroidAab].filter(Boolean).length; }
+  get versionValid(): boolean {
+    const version = this.version.trim();
+    return this.isModuleRelease
+      ? /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(version)
+        && version.split('.').every(part => Number(part) <= 2147483647)
+      : /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/.test(version);
+  }
+  get moduleTargetCount(): number { return this.moduleSelections.reduce((total, module) => total + module.rids.length, 0); }
+  get targetCount(): number { return this.isModuleRelease ? this.moduleTargetCount : (this.buildClient ? this.selectedClientRuntimes.length : 0) + (this.buildServer ? this.selectedServerRuntimes.length : 0); }
+  get outputCount(): number { return this.isModuleRelease ? this.moduleTargetCount : [this.buildClient, this.buildServer, this.importAndroidApk, this.importAndroidAab].filter(Boolean).length; }
   get planValid(): boolean {
     if (!this.versionValid) return false;
+    if (this.isModuleRelease) return this.moduleTargetCount > 0;
     if (this.buildClient && !this.selectedClientRuntimes.length) return false;
     if (this.buildServer && !this.selectedServerRuntimes.length) return false;
-    return this.buildClient || this.buildServer || this.importAndroidApk || this.importAndroidAab;
+    return this.outputCount > 0;
   }
   get canPreview(): boolean { return !this.busy && !this.jobIsActive; }
   get canGenerate(): boolean { return !this.busy && !this.jobIsActive && !!this.preview && !this.previewStale; }
-  get presets(): string[] { return this.preview?.presets?.length ? this.preview.presets : ['Release · 自包含']; }
+  get presets(): string[] {
+    return this.isModuleRelease ? ['Release · 框架依赖'] : this.preview?.presets?.length ? this.preview.presets : ['Release · 自包含'];
+  }
   get failedChecks(): number { return this.preview?.preflightChecks.filter(check => !check.passed).length ?? 0; }
   get passedChecks(): number { return this.preview?.preflightChecks.filter(check => check.passed).length ?? 0; }
   get orderedChecks(): PreflightCheck[] {
@@ -152,8 +218,8 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
     // is recoverable, an empty form is not.
     try {
       const defaults = await this.request<PublisherPaths>('/settings');
-      const saved = localStorage.getItem('relaxkon.publisher.paths');
-      this.paths = saved ? { ...defaults, ...JSON.parse(saved) as PublisherPaths } : defaults;
+      this.loadPaths(defaults);
+      void this.discoverModules();
       this.message = '请选择一个或多个目标平台，然后预览输出差异和构建前检查。';
     } catch (error) { this.error = this.errorText(error); }
     finally {
@@ -178,6 +244,59 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
 
   isClientRuntimeSelected(runtime: string): boolean { return this.selectedClientRuntimes.includes(runtime); }
   isServerRuntimeSelected(runtime: string): boolean { return this.selectedServerRuntimes.includes(runtime); }
+
+  onModuleSourceChange(): void {
+    this.onSharedPathChange();
+    this.discoveryRequest++;
+    this.modules = [];
+    this.moduleSelections = [];
+    this.discoveringModules = false;
+    this.moduleDiscoveryError = '';
+  }
+
+  async discoverModules(): Promise<void> {
+    const path = this.paths.relaxKonOSPath.trim();
+    if (!path) return;
+    const requestId = ++this.discoveryRequest;
+    this.discoveringModules = true;
+    this.moduleDiscoveryError = '';
+    try {
+      const modules = await this.request<PublisherModule[]>('/modules', { relaxKonOSPath: path });
+      if (requestId !== this.discoveryRequest) return;
+      this.modules = modules;
+      const previous = JSON.stringify(this.moduleSelections);
+      this.moduleSelections = this.moduleSelections.flatMap(selection => {
+        const supported = modules.find(module => module.moduleId === selection.moduleId)?.rids ?? [];
+        const rids = selection.rids.filter(rid => supported.includes(rid));
+        return rids.length ? [{ moduleId: selection.moduleId, rids }] : [];
+      });
+      if (JSON.stringify(this.moduleSelections) !== previous) this.markDirty('module');
+    } catch (error) {
+      if (requestId === this.discoveryRequest) this.moduleDiscoveryError = this.errorText(error);
+    } finally {
+      if (requestId === this.discoveryRequest) this.discoveringModules = false;
+      this.requestViewRefresh();
+    }
+  }
+
+  moduleRids(moduleId: string): string[] {
+    return this.moduleSelections.find(selection => selection.moduleId === moduleId)?.rids ?? [];
+  }
+
+  selectModule(module: PublisherModule, checked: boolean): void {
+    this.setModuleRids(module.moduleId, checked ? [...module.rids] : []);
+  }
+
+  toggleModuleRid(moduleId: string, rid: string, checked: boolean): void {
+    const current = this.moduleRids(moduleId);
+    this.setModuleRids(moduleId, checked ? [...current, rid] : current.filter(item => item !== rid));
+  }
+
+  private setModuleRids(moduleId: string, rids: string[]): void {
+    this.moduleSelections = this.moduleSelections.filter(selection => selection.moduleId !== moduleId);
+    if (rids.length) this.moduleSelections.push({ moduleId, rids });
+    this.markDirty();
+  }
 
   toggleClientRuntime(runtime: string, checked: boolean): void {
     this.selectedClientRuntimes = checked ? [...this.selectedClientRuntimes, runtime] : this.selectedClientRuntimes.filter(item => item !== runtime);
@@ -221,8 +340,9 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
     this.busy = true; this.error = ''; this.message = '正在重新连接本机发布服务…'; this.requestViewRefresh();
     try {
       const defaults = await this.request<PublisherPaths>('/settings');
-      const saved = localStorage.getItem('relaxkon.publisher.paths');
-      this.paths = saved ? { ...defaults, ...JSON.parse(saved) as PublisherPaths } : defaults;
+      this.loadPaths(defaults);
+      this.onModuleSourceChange();
+      void this.discoverModules();
       await this.connectRealtime();
       this.noticeTone = 'ok';
       this.message = '已连接本机发布服务，可以开始检查发布计划。';
@@ -236,15 +356,24 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
     document.getElementById(id)?.scrollIntoView({ behavior, block: 'start' });
   }
 
-  markDirty(): void {
-    if (!this.preview || this.previewStale) return;
-    this.previewStale = true;
+  onSharedPathChange(): void {
+    this.markDirty('version');
+    this.markDirty('module');
+  }
+
+  markDirty(tab = this.activeTab): void {
+    const draft = this.drafts[tab];
+    draft.revision++;
+    if (draft.stale) return;
+    draft.stale = !!draft.preview;
+    if (tab !== this.activeTab || !draft.preview) return;
     this.noticeTone = 'warn';
     this.message = '发布计划已修改；请重新检查后再生成。';
   }
 
   async previewPlan(): Promise<boolean> {
     if (!this.validatePlan()) return false;
+    this.previewRevision = this.draft.revision;
     this.busy = true; this.previewInProgress = true; this.error = ''; this.liveLogs = []; this.message = '正在执行只读构建前检查并扫描旧发布数据…'; this.noticeTone = 'info';
     this.requestViewRefresh();
     try {
@@ -267,11 +396,14 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   async startGeneration(): Promise<void> {
+    if (!this.validatePlan() || this.previewStale || this.jobIsActive) return;
+    const plan = this.plan();
+    this.jobTab = this.activeTab;
     this.busy = true; this.error = ''; this.noticeTone = 'info';
     try {
       await this.connectRealtime();
       this.liveLogs = [];
-      this.job = await this.request<PublisherJob>('/generate', this.plan());
+      this.job = await this.request<PublisherJob>('/generate', plan);
       this.scrollLogsPending = true;
       await this.hub!.invoke('Subscribe', this.job.id);
       this.message = '发布任务已开始；状态与执行日志将通过 SignalR 实时更新。';
@@ -314,31 +446,54 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
   }
 
   private plan(): PublisherPlan {
+    const module = this.isModuleRelease;
     const runtimes = [...new Set([...this.selectedClientRuntimes, ...this.selectedServerRuntimes])];
     return {
-      paths: this.paths, version: this.version.trim(), runtimes, clientRuntimes: this.selectedClientRuntimes, serverRuntimes: this.selectedServerRuntimes,
-      buildClient: this.buildClient, buildServer: this.buildServer, includeChecksums: this.includeChecksums, includeDescriptors: this.includeDescriptors,
-      importAndroidApk: this.importAndroidApk, importAndroidAab: this.importAndroidAab, onlyLatestDownloadable: this.onlyLatestDownloadable,
-      historicalPackages: this.histories.map(history => ({ relativePath: history.relativePath, copyToOutput: history.copyToOutput, isDownloadable: history.isDownloadable })),
+      paths: { ...this.paths, contentOutputPath: this.outputPath.trim() }, version: this.version.trim(),
+      runtimes: module ? [] : runtimes, clientRuntimes: module ? [] : this.selectedClientRuntimes, serverRuntimes: module ? [] : this.selectedServerRuntimes,
+      buildClient: !module && this.buildClient, buildServer: !module && this.buildServer,
+      includeChecksums: !module && this.includeChecksums, includeDescriptors: !module && this.includeDescriptors,
+      importAndroidApk: !module && this.importAndroidApk, importAndroidAab: !module && this.importAndroidAab, onlyLatestDownloadable: !module && this.onlyLatestDownloadable,
+      modules: module ? this.moduleSelections : [],
+      historicalPackages: module ? [] : this.histories.map(history => ({ relativePath: history.relativePath, copyToOutput: history.copyToOutput, isDownloadable: history.isDownloadable })),
     };
   }
 
   private validatePlan(): boolean {
     if (!this.pathsConfigured) { this.error = '请先填写三个本机绝对路径。'; return false; }
     if (this.outputOverlapsSource) { this.error = '独立输出目录不能位于 RelaxKonServer 的 Content 内。'; return false; }
+    if (this.outputMatchesOtherTab) { this.error = '请为版本发布和模块发布填写不同的输出目录。'; return false; }
     const version = this.version.trim();
     if (!version) { this.error = '请输入版本号，例如 0.1.2。'; return false; }
-    if (!this.versionValid) { this.error = '版本号只能包含字母、数字、点、下划线和连字符。'; return false; }
+    if (!this.versionValid) { this.error = this.isModuleRelease ? '模块版本必须为三段数字（例如 1.2.3）。' : '版本号只能包含字母、数字、点、下划线和连字符。'; return false; }
+    if (this.isModuleRelease) {
+      if (this.moduleTargetCount) return true;
+      this.error = '至少选择一个模块目标平台。';
+      return false;
+    }
     if (this.buildClient && !this.selectedClientRuntimes.length) { this.error = '至少选择一个客户端目标平台。'; return false; }
     if (this.buildServer && !this.selectedServerRuntimes.length) { this.error = '至少选择一个服务端目标平台。'; return false; }
-    if (!this.buildClient && !this.buildServer && !this.importAndroidApk && !this.importAndroidAab) {
-      this.error = '至少选择客户端 ZIP、服务端 ZIP、Android 导入中的一项。';
+    if (!this.planValid) {
+      this.error = '至少选择客户端 ZIP、服务端 ZIP 或 Android 导入中的一项。';
       return false;
     }
     return true;
   }
 
-  private savePaths(): void { localStorage.setItem('relaxkon.publisher.paths', JSON.stringify(this.paths)); }
+  private loadPaths(defaults: PublisherPaths): void {
+    const saved = localStorage.getItem('relaxkon.publisher.paths');
+    const paths = saved ? JSON.parse(saved) as Partial<PublisherPaths> & { moduleOutputPath?: string } : {};
+    this.paths = { ...defaults, ...paths };
+    this.drafts.version.output = paths.contentOutputPath ?? defaults.contentOutputPath;
+    this.drafts.module.output = paths.moduleOutputPath ?? (defaults.contentOutputPath ? defaults.contentOutputPath.replace(/[\\/]+$/, '') + '-modules' : '');
+    this.onSharedPathChange();
+  }
+
+  private savePaths(): void {
+    localStorage.setItem('relaxkon.publisher.paths', JSON.stringify({
+      ...this.paths, contentOutputPath: this.drafts.version.output, moduleOutputPath: this.drafts.module.output,
+    }));
+  }
 
   private async connectRealtime(): Promise<void> {
     if (!this.hub) {
@@ -395,13 +550,14 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
   private requestViewRefresh(): void { this.changeDetector.markForCheck(); }
 
   private finishPreview(preview: PublisherPreview): void {
+    if (!this.previewInProgress) return;
     if (this.previewTimeout) window.clearTimeout(this.previewTimeout);
     this.previewTimeout = undefined;
     const previous = new Map(this.histories.map(history => [history.relativePath, history]));
-    this.preview = preview;
-    this.previewStale = false;
-    this.previewAt = new Date().toLocaleString('zh-CN', { hour12: false });
-    this.histories = preview.existingPackages
+    this.draft.preview = preview;
+    this.draft.stale = this.previewRevision !== this.draft.revision;
+    this.draft.previewAt = new Date().toLocaleString('zh-CN', { hour12: false });
+    if (!this.isModuleRelease && !this.draft.stale) this.histories = preview.existingPackages
       .filter(item => /\.(zip|apk|aab)$/i.test(item.relativePath))
       .map(item => {
         const old = previous.get(item.relativePath);
@@ -411,8 +567,8 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
           isDownloadable: item.isDownloadable ? (old?.isDownloadable ?? true) : false,
         };
       });
-    this.message = '检查完成；预览不会修改任何目录。';
-    this.noticeTone = 'ok';
+    this.message = this.draft.stale ? '发布计划已修改，请重新检查。' : '检查完成，预览可用于生成。';
+    this.noticeTone = this.draft.stale ? 'warn' : 'ok';
     this.busy = false;
     this.previewInProgress = false;
   }
@@ -476,7 +632,7 @@ export class App implements OnInit, OnDestroy, AfterViewChecked {
 
   private stepHint(id: string): string {
     if (id === 'paths') {
-      const filled = [this.paths.relaxKonOSPath, this.paths.relaxKonServerPath, this.paths.contentOutputPath].filter(value => value.trim()).length;
+      const filled = [this.paths.relaxKonOSPath, this.paths.relaxKonServerPath, this.outputPath].filter(value => value.trim()).length;
       return `${filled}/3 已填写`;
     }
     if (id === 'plan') return this.planValid ? `${this.targetCount} 个目标平台` : '待填写版本与目标';

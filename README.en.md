@@ -138,6 +138,7 @@ Editorial rule: the site separates "what the source can do", "what was actually 
 - **The CPU choice survives a system switch**: an architecture picked by hand is reused on other systems that ship it, and detection only takes over when the target system has no such build.
 - **The detail rail** falls back to the system's first package before a CPU is chosen, showing only version, release date and package kind; file size and checksum are file facts and appear once an architecture is selected. Checksums are shortened to 20 characters, with the copy button carrying the full value.
 - **The tab strip is a proper ARIA tablist**: arrow keys, Home and End move between tabs and take focus with them (`onTabKeydown` maintains the roving tabindex); the number on each tab is that system's client package count.
+- **Recommended downloads and the full package list.** The recommendation panel selects a client package by operating system and architecture. The All Downloads link jumps to `/downloads#packages`, which groups client and server packages by platform, labels each package type, and lets readers copy the SHA-256 when available.
 
 ## Upgrading dependencies
 

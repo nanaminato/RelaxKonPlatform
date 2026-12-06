@@ -21,4 +21,4 @@ The event and alert center has a persistent event ledger, aggregated alerts, cur
 
 Reliable persistent replay for deployments/Compose, complete certificate/Docker/tunnel sources, Guardian sequence/checkpoint, full desktop interactions and real fault exercises remain outstanding. Android operation observation and foreground notices do not establish reliable background alerts. The center is not yet a sole production monitoring or delivery guarantee.
 
-Sources: [implementation progress](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/applications/RelaxKonOS.EventAlertCenter.Progress.md), [Android operations and recovery](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/features/OperationsRecovery.md).
+Sources: [implementation progress](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/applications/RelaxKonOS.EventAlertCenter.md), [Android operations and recovery](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/features/OperationsRecovery.md).

@@ -40,6 +40,14 @@ RelaxKonOS 服务端采用**双域 SQLite 持久化**：业务库按用户与工
 - 宿主级资源走显式版本迁移
 - 未来可加入缓存失效与更细的同步策略
 
+## 桌面客户端数据
+
+桌面客户端把本机应用数据、记住的连接、设备密钥和本机偏好保存在当前用户的客户端数据目录。目录不可用时，启动界面会提示选择可写的数据父目录。正式版使用所选父目录下的 `RelaxKonOS`，Debug 使用 `RelaxKonOS/Debug/<profile>`。
+
+路径选择会写入程序旁的 `data-location.txt`。显式设置的 `RELAXKONOS_DATA_HOME` 优先。程序目录不可写时，可以选择仅本次使用。切换目录不会自动移动或合并旧数据。服务端工作区偏好仍由服务端保存。
+
+[客户端数据目录与恢复](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/development/RelaxKonOS.DeveloperMode.md)
+
 ## 相关文档
 
 - [工作区](/docs/zh-CN/latest/concepts/workspace)

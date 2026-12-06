@@ -21,4 +21,4 @@ order: 53
 
 デプロイ/Compose の永続再送、証明書/Docker/トンネルの全イベント源、Guardian sequence/checkpoint、完全なデスクトップ操作、実障害演習は未完了です。Android の操作監視や前景通知は信頼できる背景アラートを保証しません。現段階では唯一の本番監視・送達保証として使えません。
 
-参考：[実装進捗](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/applications/RelaxKonOS.EventAlertCenter.Progress.md)、[Android 操作と復元](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/features/OperationsRecovery.md)。
+参考：[実装進捗](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/applications/RelaxKonOS.EventAlertCenter.md)、[Android 操作と復元](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/features/OperationsRecovery.md)。

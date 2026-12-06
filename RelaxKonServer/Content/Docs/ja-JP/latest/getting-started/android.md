@@ -30,4 +30,4 @@ Android クライアントは Kotlin・Jetpack Compose・Material 3 を使い、
 
 初回導入と保守の実行経路は接続済みですが、端末と実ホストの完全な受け入れ検証は別途追跡します。信頼できるバックグラウンド通知、ボリューム/DB 復元、Android の復元送信 UI は提供済みとして紹介できません。詳細なモバイル仕様と進捗は Android プロジェクトが管理し、サイトは入門要約を提供します。
 
-正本：[Android 文書](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/README.md)、[実装状況](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/status/Progress.md)、[検証](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/status/Verification.md)、[署名と公開](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/development/android-release.md)。
+正本：[Android 文書](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/README.md)、[検証](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/development/Verification.md)、[署名と公開](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/development/android-release.md)。

@@ -40,6 +40,14 @@ EF Core と SQLite を使用し、起動時に増分の `CREATE TABLE IF NOT EXI
 - ホストレベルのリソースはバージョン単位で明示的に移行します
 - キャッシュ無効化とより細かな同期は後から追加できます
 
+## デスクトップクライアントのデータ
+
+デスクトップクライアントは、ローカルアプリのデータ、保存済みの接続、デバイス鍵、端末固有の設定を、現在のユーザーのクライアントデータディレクトリに保存します。利用できない場合は、起動時に書き込み可能な親ディレクトリを選択します。Release ビルドでは親ディレクトリの下に `RelaxKonOS`、Debug ビルドでは `RelaxKonOS/Debug/<profile>` を使用します。
+
+選択した場所はプログラムの隣にある `data-location.txt` に保存されます。明示的に設定した `RELAXKONOS_DATA_HOME` が優先されます。プログラムのディレクトリに書き込めない場合は、今回の起動に限って使用できます。保存先を変更しても、既存のデータは元の場所に残ります。ワークスペースの設定は引き続きサーバーに保存されます。
+
+[クライアントのデータディレクトリと起動時の復旧](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/development/RelaxKonOS.DeveloperMode.md)
+
 ## 関連ドキュメント
 
 - [ワークスペース](/docs/ja-JP/latest/concepts/workspace)

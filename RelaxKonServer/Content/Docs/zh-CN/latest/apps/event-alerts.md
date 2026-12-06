@@ -21,4 +21,4 @@ order: 53
 
 部署/Compose 的可靠持久重放、证书/Docker/隧道完整事件源、Guardian sequence/checkpoint、完整桌面交互和真实故障演练仍待完成。Android 运维观察和前台提示不等于可靠后台告警。中心目前不能作为唯一的生产监控或事件送达保证。
 
-来源：[实施进度](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/applications/RelaxKonOS.EventAlertCenter.Progress.md)、[Android 任务与恢复](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/features/OperationsRecovery.md)。
+来源：[实施进度](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/applications/RelaxKonOS.EventAlertCenter.md)、[Android 任务与恢复](https://github.com/nanaminato/RelaxKonOS/blob/master/Client/RelaxKonOS.Client.Android/docs/features/OperationsRecovery.md)。

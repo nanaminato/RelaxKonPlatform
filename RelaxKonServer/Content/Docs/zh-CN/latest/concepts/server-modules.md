@@ -21,7 +21,7 @@ RelaxKonOS 的服务端不是一整块程序。Core 负责启动、身份认证�
 
 ## 官方模块
 
-当前编译进 Host 的官方模块有 9 个。配置名由模块 ID 推导，`relaxkonos.system-performance` 对应 `Modules:SystemPerformance`：
+以下是当前源码注册的官方模块。具体部署包含哪些模块、是否启用以及运行状态，以该主机的模块清单为准。配置名由模块 ID 推导，例如 `relaxkonos.system-performance` 对应 `Modules:SystemPerformance`。
 
 | 模块 | 模块 ID | 配置名 |
 | --- | --- | --- |
@@ -34,13 +34,16 @@ RelaxKonOS 的服务端不是一整块程序。Core 负责启动、身份认证�
 | 证书 | `relaxkonos.certificates` | `Certificates` |
 | Web 服务器 | `relaxkonos.webserver` | `Webserver` |
 | 代理 | `relaxkonos.proxy` | `Proxy` |
+| 应用部署 | `relaxkonos.application-deployments` | `ApplicationDeployments` |
+| 数据库 | `relaxkonos.database` | `Database` |
+| 隧道 | `relaxkonos.tunnels` | `Tunnels` |
 
 Core 固定保留：启动、认证、宿主模式、授权、基础存储、工作区、协议、Helper 通道与恢复入口都不属于可停用模块。
 
 ## 启用与生效
 
 - 开关是配置项 `Modules:<配置名>:Enabled`，例如 `Modules:Git:Enabled=false`。**重启后生效**，本进程的模块集合在启动时冻结。
-- 不写任何 `Modules` 配置时默认全部启用，与引入模块化之前的行为一致；未知模块名、非布尔值或未知设置会让启动直接失败，而不是悄悄改变集合。
+- 实际启用集合取决于当前安装的模块、发布配置及管理操作。配置项可覆盖已知模块的默认启用状态。未知模块名、非布尔值或未知设置会导致启动失败。
 - 登录后可读只读清单 `GET /api/v1.0/server/modules`，返回每个模块的有效启用状态、依赖、阻止停用的原因与驻留状态。**查询状态不会唤醒任何模块**。
 - 停用前会检查依赖与反向依赖：仍有启用模块依赖它、或存在未完成任务与待恢复职责时给出阻止原因，而不是静默级联停用。
 
@@ -56,7 +59,6 @@ Core 固定保留：启动、认证、宿主模式、授权、基础存储、工
 
 - 唤醒发生在业务请求到来时：认证、授权、有效启用与平台检查**先通过**，再取得模块租约。未认证或无权限的请求不会触发加载，普通请求也不会下载模块、启用模块或安装软件。
 - 同一模块的并发首次访问会合并成一次加载。唤醒有 30 秒时限与排队上限，超时或过载返回稳定的暂不可用错误，不重放可能产生副作用的请求。
-- 目前声明可释放对象图的是 Git、防火墙与 Tailscale，释放级别为「对象 / 缓存 / 连接」。程序集卸载与独立进程退出尚未交付，因此不会承诺工作集立即下降。
 - 加载失败会保留稳定原因：`module-load-failed`、`module-wake-timeout`、`module-wake-overloaded`、`module-host-stopping`。界面显示原因与重试入口，不把失败显示成成功。
 
 ## 在哪里管理
@@ -67,7 +69,7 @@ Core 固定保留：启动、认证、宿主模式、授权、基础存储、工
 
 ## 当前状态与发布口径
 
-- 模块目录与启停开关在 2026-10-28 进入源码。已发布的 0.2.0-v1a（2026-10-04）**早于**这部分工作，升级到包含模块化的构建后才会看到本文描述的清单与驻留状态。
+- 官方模块可随服务端交付，也可作为签名的 `.rkmodule` 单独发布。终端、系统性能和应用部署均支持独立模块包。安装、更新和启用前，在组件中心核对来源、兼容性和操作计划。驻留行为取决于模块和运行方式，详见[模块边界进度](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/architecture/RelaxKonOS.ServerModuleBoundaries.Progress.md)。
 - 第三方模块使用独立包格式 `.rkmodule`，配合来源信任、提权确认与独立模块宿主（ModuleHost）；Windows 与 Linux 已有平台验收记录，具体契约与边界以产品仓库 `docs/architecture/RelaxKonOS.ServerModule*.md` 为准。
 - 本文描述的是当前源码能力。某个已发布包是否包含某项能力，以该版本的发行记录为准，不能由源码支持反推。
 

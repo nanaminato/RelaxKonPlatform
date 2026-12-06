@@ -21,7 +21,7 @@ The boundary only runs one way: enabling the Docker module does not install Dock
 
 ## Official modules
 
-Nine official modules are compiled into the host. The configuration name is derived from the module ID, so `relaxkonos.system-performance` becomes `Modules:SystemPerformance`:
+The current source registers the official modules below. Check the host inventory for the modules included in a specific deployment and their effective state. Configuration names derive from module IDs. For example, `relaxkonos.system-performance` maps to `Modules:SystemPerformance`.
 
 | Module | Module ID | Configuration name |
 | --- | --- | --- |
@@ -34,13 +34,16 @@ Nine official modules are compiled into the host. The configuration name is deri
 | Certificates | `relaxkonos.certificates` | `Certificates` |
 | Web Server | `relaxkonos.webserver` | `Webserver` |
 | Proxy | `relaxkonos.proxy` | `Proxy` |
+| Application Deployments | `relaxkonos.application-deployments` | `ApplicationDeployments` |
+| Database | `relaxkonos.database` | `Database` |
+| Tunnels | `relaxkonos.tunnels` | `Tunnels` |
 
 Core is always present: startup, authentication, host mode, authorization, base storage, workspaces, protocol, the Helper channel and the recovery entry points belong to no optional module.
 
 ## Enabling a module
 
 - The switch is the configuration key `Modules:<name>:Enabled`, for example `Modules:Git:Enabled=false`. **A restart applies it**; the module set of a running process is frozen at startup.
-- With no `Modules` configuration at all, every module is enabled, matching a server that predates the registry. Unknown module names, non-boolean values or unknown settings stop startup instead of quietly changing the set.
+- The effective set depends on installed modules, release configuration and management actions. Configuration can override the default for known modules. Unknown module names, non-boolean values and unknown settings cause startup to fail.
 - Signed-in clients can read the inventory at `GET /api/v1.0/server/modules`, which reports each module's effective state, dependencies, deactivation blockers and residency. **Reading it never wakes a module.**
 - Deactivation checks dependencies and reverse dependencies first: when another enabled module still depends on it, or unfinished work and recovery duties remain, you get a blocker instead of a silent cascade.
 
@@ -56,7 +59,6 @@ Releasing a module only means **freeing memory**. It does not delete files, chan
 
 - Waking happens on a real business request: authentication, authorization, effective enablement and platform checks **pass first**, then the module lease is acquired. Unauthenticated or unauthorized requests never trigger a load, and ordinary requests never download modules, enable modules or install software.
 - Concurrent first access to one module is merged into a single load. Waking has a 30-second limit and a queue cap; timeouts and overload return a stable temporary-unavailable error, and requests with possible side effects are never replayed.
-- Git, Firewall and Tailscale currently declare a releasable object graph, at the "objects / caches / connections" level. Assembly unloading and separate process exit are not delivered, so no immediate working-set drop is promised.
 - Load failures keep a stable reason: `module-load-failed`, `module-wake-timeout`, `module-wake-overloaded`, `module-host-stopping`. The UI shows the reason and a retry entry instead of reporting success.
 
 ## Where to manage them
@@ -67,7 +69,7 @@ Releasing a module only means **freeing memory**. It does not delete files, chan
 
 ## Current state and what a release contains
 
-- The module catalog and the enable switch entered the source tree on 2026-10-28. The published 0.2.0-v1a (2026-10-04) **predates** that work, so the inventory and residency states described here appear only after upgrading to a build that includes modularisation.
+- Official modules can ship with the server or as separately published signed `.rkmodule` packages. Terminal, System Performance and Application Deployments support standalone packages. Review the source, compatibility and operation plan in Component Center before installing, updating or enabling a package. Residency depends on the module and runtime. See the [module boundaries progress](https://github.com/nanaminato/RelaxKonOS/blob/master/docs/architecture/RelaxKonOS.ServerModuleBoundaries.Progress.md).
 - Third-party modules use the standalone `.rkmodule` package with source trust, privilege confirmation and a separate module host. Windows and Linux have platform acceptance records; the authoritative contracts live in the product repository under `docs/architecture/RelaxKonOS.ServerModule*.md`.
 - This page describes current source capability. Whether a published package contains a given capability is decided by that version's release record, not by what the source supports.
 

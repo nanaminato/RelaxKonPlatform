@@ -1,17 +1,19 @@
 # RelaxKon 官网后端 API
 
+> [RelaxKonPlatform](../README.md) · Backend commands below use this directory.
+
 [English](./README.en.md) · [日本語](./README.ja.md)
 
 官网 <https://relaxkon.com> · 产品源码仓库 <https://github.com/nanaminato/RelaxKonOS>
 
-`RelaxKonServer/RelaxKonServer` 使用 **ASP.NET Core 10** 提供官网 REST API，是文档与站点内容的唯一来源。前端页面和静态资源由独立官网项目提供；服务端不托管 Razor、MVC 或 Angular 页面。RelaxKonOS 发布包通过受控下载 API 流式返回。
+`Backend/RelaxKonServer` 使用 **ASP.NET Core 10** 提供官网 REST API，是文档与站点内容的唯一来源。前端页面和静态资源由独立官网项目提供；服务端不托管 Razor、MVC 或 Angular 页面。RelaxKonOS 发布包通过受控下载 API 流式返回。
 
-同一解决方案里还有 `RelaxKonPublisherServer`：绑定回环地址的本机发布 API，把 RelaxKonOS 与内容产物生成到独立输出目录，不参与官网线上服务，详见[本机发布 API](#本机发布-apirelaxkonpublisherserver)。
+同一解决方案里还有 `RelaxKonPublisherServer`：绑定回环地址的本机发布 API，通过 RelaxKonBuild 发布客户端应用和服务端模块，不参与官网线上服务，详见[本机发布 API](#本机发布-apirelaxkonpublisherserver)。
 
 ## 本地运行
 
 - 安装 **.NET 10 SDK**。
-- 在本目录执行 `dotnet restore`。解决方案里有两个项目，启动时要指明：`dotnet watch run --project RelaxKonServer`（官网 API）或 `dotnet watch run --project RelaxKonPublisherServer`（本机发布 API，只监听回环 5112）。在仓库根直接 `dotnet run` 会报「找不到要运行的项目」。
+- 在本目录执行 `dotnet restore ../RelaxKonPlatform.sln`。解决方案包含三个应用项目和一个测试项目，启动时要指明：`dotnet watch run --project RelaxKonServer`（官网 API）或 `dotnet watch run --project RelaxKonPublisherServer`（本机发布 API，只监听回环 5112）。在仓库根直接 `dotnet run` 会报「找不到要运行的项目」。
 - 启动配置见 `RelaxKonServer/Properties/launchSettings.json`：`https` 配置文件同时监听 `https://localhost:7252` 与 `http://localhost:5062`，`http` 配置文件只监听 `5062`。
 - 首次使用执行 `dotnet dev-certs https --trust`（Windows/macOS）。Linux 上请改为把证书导入浏览器信任库。
 
@@ -128,16 +130,13 @@ order: 14
 
 生成的 ZIP 解压后即为应用工作目录；以该目录作为工作目录启动 `./RelaxKonServer`（Windows 为 `RelaxKonServer.exe`）。自包含包不要求目标机预装 .NET。生产环境请通过 systemd、Windows Service 或反向代理配置 HTTPS；不要把开发证书或 `appsettings.Development.json` 当作生产机密配置。
 
+## 在线应用商店
+
+启用 ExtensionStore 后，官网 API 从打包器的只读输出目录提供桌面应用与服务端模块。见 [HTTPS 源配置、分发和验收](deployment/ExtensionStore.md)。未配置时不开放这些路由。
+
 ## 本机发布 API（RelaxKonPublisherServer）
 
-`RelaxKonPublisherServer/` 是同一解决方案里的第二个项目，只在本机运行：`Program.cs` 直接绑定 `http://127.0.0.1:5112` 与 `http://[::1]:5112`，没有网页界面，也不接收命令行参数。它把 RelaxKonOS 的客户端/服务端包与内容清单生成到**独立输出目录**（`Downloads/`、`ReleaseDelivery/`、`publisher-manifest.json`），从不写入正在对外服务的 `RelaxKonServer/Content/`。
-
-- **配置**：把 `appsettings.Local.example.json` 复制为已被 git 忽略的 `appsettings.Local.json`，填本机绝对路径。`PublisherPaths`（`RelaxKonOSPath`、`RelaxKonServerPath`、`ContentOutputPath`）与 `AndroidImport`（导入目录、期望包名、证书指纹、验签工具路径）都在这里。keystore、alias 与口令只属于签名发布机，**不得**写进本机配置。
-- **端点**（前缀 `api/publisher`）：`GET settings` 读取默认路径；`POST preview` 返回预检结果、既有包与变更清单；`POST generate` 启动任务并返回 202；`GET jobs/{id}` 查询状态；`POST jobs/{id}/cancel` 请求取消。
-- **实时进度**：SignalR Hub 在 `/hubs/publisher`，`Subscribe(jobId)` 后接收 `jobUpdated`；也可用 `StartPreview` 直接在连接上取预检结果。CORS 只放行 `localhost:4200` 与 `:4201`（官网与本机工作台）。
-- **替换输出目录**时，旧内容先整目录改名到 `artifacts/recovery/<时间戳>-<任务号>/`（成功后保留最近 5 份），再移入已校验的暂存结果；整目录改名遇到占用会退避重试约 14 秒，仍失败就按原路回滚，不递归删除新旧任一侧。
-- **服务端包**依次自包含发布 Server、Guardian.Agent、PrivilegedHelper 与 ServerModuleHost，payload 键分别是 `server`、`guardian`、`privilegedHelper`、`moduleHost`。漏掉 `RelaxKonOS.ServerModuleHost` 会让个人模式与系统模式在安装 Helper 阶段失败，所以它和另外三个组件一样是必选。
-- **模块宿主**：`ServerModuleHost` 是 RelaxKonOS 服务端模块的独立宿主进程，按模块授权、受限存储与 stderr 日志边界都在其中，服务端 ZIP 只是它的分发载体。模块化能力自 2026-10-28 进入源码，晚于已发布的 0.2.0-v1a。模块清单、驻留策略与 `.rkmodule` 包的契约以产品仓库 `docs/architecture/RelaxKonOS.ServerModule*.md` 为准，用户向说明见官网文档 `concepts/server-modules`。
+仅在本机管理客户端应用与服务端模块。参见 [构建入口](RelaxKonBuild/README.md) 和 [本机 API](RelaxKonPublisherServer/README.md)。系统本体由 RelaxKonOS 项目的 deployment/AI_RELEASE.md 指导发布。
 
 ## 缓存与安全
 
@@ -164,6 +163,6 @@ order: 14
 node tools/verify-doc-order.mjs
 node tools/verify-doc-links.mjs
 node tools/verify-release-inventory.mjs
-dotnet build RelaxKonServer/RelaxKonServer.csproj --no-restore
-dotnet run --project Tests/PublisherPackaging.Tests   # 发布打包不变量：ZIP、清单、LF 脚本、校验器
+dotnet build Backend/RelaxKonServer.csproj --no-restore
+dotnet run --project Tests/PublisherPackaging.Tests
 ```

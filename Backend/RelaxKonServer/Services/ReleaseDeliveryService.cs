@@ -17,7 +17,6 @@ public sealed class ReleaseDeliveryService : IReleaseDeliveryService
     {
         [".zip"] = "application/zip",
         [".apk"] = "application/vnd.android.package-archive",
-        [".aab"] = "application/octet-stream",
         [".msix"] = "application/msix",
         [".json"] = "application/json",
         [".sha256"] = "text/plain",

@@ -1,0 +1,6 @@
+{
+  "folders": [
+    { "name": "RelaxKonPlatform", "path": "." },
+    { "name": "RelaxKonOS", "path": "../RelaxKonOS" }
+  ]
+}

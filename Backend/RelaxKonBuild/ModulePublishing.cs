@@ -1,10 +1,10 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using RelaxKonOS.ModulePackaging;
-using RelaxKon_Publisher.Models;
+using RelaxKonOS.ServerModules.Packaging;
 
-namespace RelaxKon_Publisher.Services;
+
+namespace RelaxKonBuild;
 
 internal sealed record ModuleReleaseConfig(string ModuleId, string Name, string Project, string EntryAssembly,
     string EntryType, string Runtime, string[] Rids, string HostApiMinimum, string HostApiMaximumExclusive,
@@ -62,27 +62,19 @@ internal sealed class ModulePublishing(ModulePublishingOptions options)
         return modules.Values.OrderBy(module => module.ModuleId, StringComparer.Ordinal).ToArray();
     }
 
-    internal IReadOnlyList<ModuleBuildTarget> Resolve(PublisherPlanRequest request, string root)
+    internal IReadOnlyList<ModuleBuildTarget> Resolve(BuildRequest request, string root)
     {
-        if (request.Modules.Count == 0) return [];
+
         if (!Version.TryParse(request.Version, out var version) || version.Build < 0 || version.Revision != -1
             || version.ToString(3) != request.Version)
             throw new InvalidOperationException("模块版本必须为三段数字（例如 1.2.3）。");
         var modules = Discover(root).ToDictionary(module => module.ModuleId, StringComparer.Ordinal);
-        var targets = new List<ModuleBuildTarget>();
-        var selected = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var selection in request.Modules)
-        {
-            if (selection is null || !IsIdentifier(selection.ModuleId) || !selected.Add(selection.ModuleId)
-                || !modules.TryGetValue(selection.ModuleId, out var module)
-                || selection.Rids is not { Count: > 0 } || selection.Rids.Any(rid => !module.Rids.Contains(rid))
-                || selection.Rids.Distinct(StringComparer.Ordinal).Count() != selection.Rids.Count)
-                throw new InvalidOperationException($"模块或目标平台无效或重复：{selection?.ModuleId}");
-            targets.AddRange(selection.Rids.Select(rid => new ModuleBuildTarget(module, rid)));
-        }
-        return targets;
+        if (!IsIdentifier(request.Id) || !modules.TryGetValue(request.Id, out var module)
+            || request.Rids is not { Count: > 0 } || request.Rids.Any(rid => !module.Rids.Contains(rid))
+            || request.Rids.Distinct(StringComparer.Ordinal).Count() != request.Rids.Count)
+            throw new InvalidOperationException($"模块或目标平台无效或重复：{request.Id}");
+        return request.Rids.Select(rid => new ModuleBuildTarget(module, rid)).ToArray();
     }
-
     internal string ValidateSettings()
     {
         if (!IsIdentifier(options.SourceId) || !IsIdentifier(options.PublisherId) || !IsIdentifier(options.KeyId)
@@ -140,6 +132,16 @@ internal sealed class ModulePublishing(ModulePublishingOptions options)
             completed(target);
         }
 
+        await SignAsync(releases, old, stage, output, cancellationToken);
+        affected.Add($"{OutputDirectory}/{CatalogName}");
+        affected.Add($"{OutputDirectory}/public-key.spki");
+        return affected;
+    }
+
+    internal async Task SignAsync(List<ModulePackageRelease> releases, ModulePackageCatalog? old,
+        string stage, string output, CancellationToken cancellationToken)
+    {
+        var publicKey = ValidateSettings();
         var now = DateTimeOffset.UtcNow;
         var catalog = new ModulePackageCatalog(1, options.SourceId,
             Math.Max(options.MinimumSequence, checked((old?.Sequence ?? 0) + 1)), now,
@@ -169,15 +171,36 @@ internal sealed class ModulePublishing(ModulePublishingOptions options)
         }
         await File.WriteAllBytesAsync(Path.Combine(stage, CatalogName), envelope, cancellationToken);
         await File.WriteAllTextAsync(Path.Combine(stage, "public-key.spki"), publicKey, cancellationToken);
-        affected.Add($"{OutputDirectory}/{CatalogName}");
-        affected.Add($"{OutputDirectory}/public-key.spki");
-        return affected;
     }
 
+    internal async Task<(IReadOnlyList<ModuleBuildTarget> Targets, bool Renew)> UnpublishedAsync(IReadOnlyList<ModuleBuildTarget> targets,
+        string version, string output, CancellationToken ct)
+    {
+        var path = Path.Combine(output, CatalogName);
+        if (!File.Exists(path)) return (targets, false);
+        var catalog = await ReadPreviousAsync(path, ValidateSettings(), ct);
+        var pending = new List<ModuleBuildTarget>();
+        foreach (var target in targets)
+        {
+            var name = target.ArchiveName(version);
+            var release = catalog.Releases.SingleOrDefault(r => ArchiveName(r) == name);
+            if (release is null) { pending.Add(target); continue; }
+            if (catalog.RevokedReleaseIds.Contains(release.Manifest.ReleaseId)
+                || catalog.RevokedDigests.Contains(release.ArchiveSha256))
+                throw new InvalidOperationException($"模块已撤销：{name}");
+            await using var stream = File.OpenRead(Path.Combine(output, name));
+            await ModulePackageVerifier.VerifyArchiveContentAsync(stream, release);
+        }
+        // Reuse BuildAsync with no compilation targets to recheck the archives and sign a higher sequence.
+        var renew = catalog.ExpiresAt - DateTimeOffset.UtcNow <= TimeSpan.FromSeconds(options.ValiditySeconds / 5.0);
+        return (pending, renew);
+    }
     internal async Task PreflightAsync(IReadOnlyList<ModuleBuildTarget> targets, string version, string output, CancellationToken cancellationToken)
     {
         var publicKey = ValidateSettings();
         var path = Path.Combine(output, CatalogName);
+        if (!File.Exists(path) && Directory.Exists(output) && Directory.EnumerateFileSystemEntries(output).Any())
+            throw new InvalidDataException("模块目录缺少 catalog.json，停止发布。");
         var old = File.Exists(path) ? await ReadPreviousAsync(path, publicKey, cancellationToken) : null;
         CheckNewTargets(targets, version, output, old);
     }
@@ -192,7 +215,7 @@ internal sealed class ModulePublishing(ModulePublishingOptions options)
         }
     }
 
-    private async Task<ModulePackageCatalog> ReadPreviousAsync(string path, string publicKey, CancellationToken cancellationToken)
+    internal async Task<ModulePackageCatalog> ReadPreviousAsync(string path, string publicKey, CancellationToken cancellationToken)
     {
         if (new FileInfo(path).Length > 6 * 1024 * 1024) throw new InvalidOperationException("现有模块目录超过大小限制。");
         var bytes = await File.ReadAllBytesAsync(path, cancellationToken);
@@ -211,6 +234,6 @@ internal sealed class ModulePublishing(ModulePublishingOptions options)
             catalog.Releases.Select(release => release.Manifest.ModuleId).Distinct(StringComparer.Ordinal).ToArray(),
             new Dictionary<string, string> { [options.KeyId] = publicKey }, options.ValiditySeconds);
 
-    private static string ArchiveName(ModulePackageRelease release) =>
+    internal static string ArchiveName(ModulePackageRelease release) =>
         $"{release.Manifest.ModuleId}-{release.Manifest.Version}-{release.Manifest.Rid}.rkmodule";
 }

@@ -9,12 +9,6 @@ public sealed class PublisherHub(PublisherService publisher) : Hub
 {
     public static string JobGroup(Guid jobId) => $"publisher-job-{jobId:N}";
 
-    public Task StartPreview(PublisherPlanRequest request)
-    {
-        publisher.StartPreview(request, Context.ConnectionId);
-        return Task.CompletedTask;
-    }
-
     public async Task Subscribe(Guid jobId)
     {
         var job = publisher.GetJob(jobId) ?? throw new HubException("发布任务不存在。");

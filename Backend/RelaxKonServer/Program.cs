@@ -62,6 +62,7 @@ app.Use(async (context, next) =>
 });
 app.UseCors("development");
 app.UseAuthorization();
+app.MapExtensionStore();
 
 app.MapMethods("/relaxkonos/{**artifactPath}", [HttpMethods.Get, HttpMethods.Head], (HttpContext context, string artifactPath, IReleaseDeliveryService delivery) =>
 {

@@ -1,0 +1,4 @@
+[
+  { "kind": "app", "id": "relaxkonos.notepad" },
+  { "kind": "module", "id": "cloud-webdav", "version": "1.0.0", "rids": ["win-x64", "linux-x64"] }
+]

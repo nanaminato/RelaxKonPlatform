@@ -1,5 +1,7 @@
 # RelaxKon website client
 
+> [RelaxKonPlatform](../../README.md) · Run npm commands from the platform root.
+
 [中文](./README.md) · [日本語](./README.ja.md)
 
 Website <https://relaxkon.com> · Product source repository <https://github.com/nanaminato/RelaxKonOS>
@@ -21,8 +23,8 @@ The site is a plain CSR application with no SSR or prerendering: the first HTML 
 | --- | --- |
 | `npm ci` | Install dependencies from the lockfile |
 | `npm start` | Dev server on <http://localhost:4200>, proxying `/api` and `/relaxkonos` via `proxy.conf.json` |
-| `npm run build` | Production build into `dist/RelaxKon/browser`; `prebuild` regenerates `sitemap.xml` first |
-| `npm run watch` | Development build in watch mode |
+| `npm run build:website` | Production build into `dist/website/browser`; `assets:sitemap` regenerates `sitemap.xml` first |
+| `npm run watch:website` | Development build in watch mode |
 | `npm test` | Unit tests (Vitest via `@angular/build:unit-test`); watches by default, add `-- --watch=false` for one run |
 | `npm run verify:i18n` | Dictionary alignment plus referenced-key checks (runs both verify-i18n scripts) |
 | `npm run verify:doc-images` | Tutorial screenshot inventory and language alignment |
@@ -31,7 +33,7 @@ The site is a plain CSR application with no SSR or prerendering: the first HTML 
 
 > `ng serve` reads `proxy.conf.json` once, at startup. **After editing the proxy configuration you must restart `npm start`** — hot reload does not reload it, and `/api/*` will answer 502 until you do.
 
-> `npm run build` runs `prebuild` (`tools/generate-sitemap.mjs`) first, so every build ships a fresh sitemap; when the `RelaxKonServer` content tree is missing it emits the static routes only and does not fail.
+> `npm run build:website` runs `assets:sitemap` (`tools/generate-sitemap.mjs`) first, so every build ships a fresh sitemap; when the `RelaxKonServer` content tree is missing it emits the static routes only and does not fail.
 
 Production budgets: initial 500 kB warning and 1 MB error; a single component stylesheet 8 kB warning and 16 kB error.
 
@@ -147,7 +149,7 @@ Angular requires TypeScript `>=6.0 <6.1`. Current baseline: Angular 22.2.1, Type
 1. `npm outdated` to see what is behind;
 2. Edit `package.json`, then run `npm update`;
 3. **Commit the lockfile together with `package.json`** — otherwise `npm ci` fails on the mismatch;
-4. Run `npm run build` and `npm test -- --watch=false` to confirm budgets and tests still pass.
+4. Run `npm run build:website` and `npm run test:website` to confirm budgets and tests still pass.
 
 ## Conventions
 
@@ -177,6 +179,6 @@ This project is the only home for the website frontend. Do not add website UI to
 ```bash
 npm run verify:i18n          # dictionary alignment + referenced keys
 npm run verify:doc-images    # screenshot inventory and language alignment
-npm test -- --watch=false    # unit tests
-npm run build                # production build (regenerates the sitemap)
+npm run test:website    # unit tests
+npm run build:website                # production build (regenerates the sitemap)
 ```

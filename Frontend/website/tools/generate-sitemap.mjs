@@ -1,7 +1,7 @@
 // Generate public/sitemap.xml for the RelaxKon website.
 //
 // The static routes are always emitted. Documentation URLs are enumerated from
-// the RelaxKonServer content tree, which lives in a sibling repository: pass
+// the RelaxKonServer content tree, under Backend in this repository: pass
 // RELAXKON_DOCS_ROOT to point at it, otherwise the default relative location is
 // used. A missing tree is not an error — the script then emits the static routes
 // alone and says so, so a standalone checkout still produces a valid sitemap.
@@ -28,7 +28,7 @@ const STATIC_ROUTES = ['/', '/products', '/products/relaxkonos', '/downloads', '
 
 const docsRoot = path.resolve(
   process.env.RELAXKON_DOCS_ROOT ??
-    path.join(repoRoot, '..', 'RelaxKonServer', 'RelaxKonServer', 'Content', 'Docs'),
+    path.join(repoRoot, '..', '..', 'Backend', 'RelaxKonServer', 'Content', 'Docs'),
 );
 
 const escapeXml = (value) =>

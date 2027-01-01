@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const frontend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicRoot = path.join(frontend, 'public');
-const docs = path.resolve(process.argv[2] ?? path.join(frontend, '../RelaxKonServer/RelaxKonServer/Content/Docs'));
+const docs = path.resolve(process.argv[2] ?? path.join(frontend, '../../Backend/RelaxKonServer/Content/Docs'));
 const inventory = JSON.parse(fs.readFileSync(path.join(publicRoot, 'assets/docs/screenshots/manifest.json'), 'utf8'));
 const languages = ['zh-CN', 'en-US', 'ja-JP'];
 const problems = [];

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.angular/
+artifacts/
+.vs/
+.idea/
+*.user
+*.pem
+*.key
+*.pfx
+.env
+.env.*
+appsettings.Local.json
+*.log

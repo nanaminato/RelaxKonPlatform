@@ -1,3 +1,4 @@
+using RelaxKonBuild;
 using System.Text;
 using RelaxKon_Publisher.Hubs;
 using RelaxKon_Publisher.Models;
@@ -9,9 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://127.0.0.1:5112", "http://[::1]:5112");
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 builder.Services.Configure<PublisherPathsOptions>(builder.Configuration.GetSection("PublisherPaths"));
-builder.Services.Configure<AndroidImportOptions>(builder.Configuration.GetSection("AndroidImport"));
 builder.Services.Configure<ModulePublishingOptions>(builder.Configuration.GetSection("ModulePublishing"));
 builder.Services.AddSingleton<PublisherService>();
+builder.Services.AddSingleton<SubmissionService>();
+builder.Services.AddSingleton<PublisherAccess>();
+builder.Services.AddSingleton<ChannelService>();
+builder.Services.AddHostedService<DevWorker>();
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
@@ -28,6 +32,8 @@ app.UseExceptionHandler(exceptionApp => exceptionApp.Run(async context =>
     await context.Response.WriteAsJsonAsync(new { error = feature?.Error.Message ?? "发布任务失败。" });
 }));
 app.UseCors();
+app.Use((HttpContext context, RequestDelegate next) =>
+    context.RequestServices.GetRequiredService<PublisherAccess>().Authenticate(context, next));
 app.MapControllers();
 app.MapHub<PublisherHub>("/hubs/publisher");
 app.Run();

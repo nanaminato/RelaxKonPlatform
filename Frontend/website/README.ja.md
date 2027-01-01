@@ -1,5 +1,7 @@
 # RelaxKon 公式サイト フロントエンド
 
+> [RelaxKonPlatform](../../README.md) · Run npm commands from the platform root.
+
 [中文](./README.md) · [English](./README.en.md)
 
 ウェブサイト <https://relaxkon.com> · 製品ソースリポジトリ <https://github.com/nanaminato/RelaxKonOS>
@@ -21,8 +23,8 @@
 | --- | --- |
 | `npm ci` | ロックファイルどおりに依存関係をインストール |
 | `npm start` | 開発サーバー <http://localhost:4200>。`proxy.conf.json` で `/api` と `/relaxkonos` をプロキシ |
-| `npm run build` | 本番ビルド。`dist/RelaxKon/browser` に出力し、`prebuild` が先に `sitemap.xml` を再生成 |
-| `npm run watch` | 開発構成のウォッチビルド |
+| `npm run build:website` | 本番ビルド。`dist/website/browser` に出力し、`assets:sitemap` が先に `sitemap.xml` を再生成 |
+| `npm run watch:website` | 開発構成のウォッチビルド |
 | `npm test` | 単体テスト（Vitest、`@angular/build:unit-test`）。既定は監視モード、1 回だけなら `-- --watch=false` |
 | `npm run verify:i18n` | 3 言語辞書の整合と参照キーの検証（2 つの verify-i18n スクリプトを順に実行） |
 | `npm run verify:doc-images` | チュートリアル画像の一覧と 3 言語の参照検証 |
@@ -31,7 +33,7 @@
 
 > `ng serve` が `proxy.conf.json` を読むのは起動時の一度だけです。**プロキシ設定を変更したら `npm start` を再起動してください。** ホットリロードでは再読み込みされず、再起動するまで `/api/*` は 502 を返します。
 
-> `npm run build` は最初に `prebuild`（`tools/generate-sitemap.mjs`）を実行するため、ビルド成果物の sitemap は常に最新です。`RelaxKonServer` のコンテンツディレクトリが見つからない場合は静的ルートのみを出力し、失敗にはしません。
+> `npm run build:website` は最初に `assets:sitemap`（`tools/generate-sitemap.mjs`）を実行するため、ビルド成果物の sitemap は常に最新です。`RelaxKonServer` のコンテンツディレクトリが見つからない場合は静的ルートのみを出力し、失敗にはしません。
 
 本番ビルドの予算は initial が 500 kB 警告／1 MB エラー、単一コンポーネントのスタイルが 8 kB 警告／16 kB エラーです。
 
@@ -147,7 +149,7 @@ Angular は TypeScript `>=6.0 <6.1` を要求します。現在のベースラ�
 1. `npm outdated` で差分を確認する
 2. `package.json` を編集してから `npm update` を実行する
 3. **`package.json` とロックファイルを一緒にコミットする**（不一致だと `npm ci` が失敗します）
-4. `npm run build` と `npm test -- --watch=false` を実行し、予算とテストに影響がないことを確認する
+4. `npm run build:website` と `npm run test:website` を実行し、予算とテストに影響がないことを確認する
 
 ## コーディング規約
 
@@ -177,6 +179,6 @@ Angular は TypeScript `>=6.0 <6.1` を要求します。現在のベースラ�
 ```bash
 npm run verify:i18n          # 3 言語辞書の整合 + 参照キーの実在
 npm run verify:doc-images    # 画像一覧と 3 言語の整合
-npm test -- --watch=false    # 単体テスト
-npm run build                # 本番ビルド（sitemap も再生成）
+npm run test:website    # 単体テスト
+npm run build:website                # 本番ビルド（sitemap も再生成）
 ```

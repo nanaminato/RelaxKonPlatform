@@ -1,25 +1,15 @@
 # RelaxKon Publisher
 
-内部本机发布工作台。先启动 `RelaxKonPublisherServer`，再运行 `npm start`；界面仅通过其类型化 API 访问 `http://127.0.0.1:5112`。三个绝对路径仅保存在浏览器 `localStorage`，浏览器存储为空时使用后端的本机配置。
+本机应用和模块发布工作台。先按 Backend/RelaxKonPublisherServer/README.md 配置本地账号、两套签名配置和工作目录。启动本机发布服务后，在平台根目录运行 npm ci 和 npm run start:admin，打开 http://localhost:4201。服务地址固定为 http://127.0.0.1:5112，不要对外转发。
 
-客户端可选择 `win-x64`、`win-arm64`、`linux-x64`、`linux-arm64` 与 `osx-arm64`（Apple Silicon）。不再提供 Intel macOS（`osx-x64`）构建。服务端目标仍仅支持 Windows 与 Linux。macOS 输出为便携 ZIP，包内包含启动与签名说明；对外发布前须在 Apple 发布流程中完成签名和公证。
+登录时输入个人访问令牌，令牌只在当前页面内存中使用。刷新页面后重新登录即可查询当前标签页中尚未完成的任务。
 
-## 开发环境与依赖维护
+- **社区投稿** 开发者使用 developer 账号选择管理员登记的本地项目，填写完整 Git 提交号、项目相对路径、版本、许可证、权限及变更说明。退回后在原记录点击“修改并申请复审”，重新确认提交号和授权。审核员查看模拟 AI 报告、快照清单和文本文件，填写意见后可退回、通过或拒绝。列表每 15 秒刷新，也可手动刷新。此阶段只保存本地审核结果。
+- **渠道发布** 显示 Dev 和 Stable 的签名有效期、序号及归档摘要。构建员可按配置的 Git 计划立即同步 Dev。开启后台自动同步需在服务端设置 PublisherPaths.AutoSync。
+- **审核** 从待发布列表选中包和版本。检查页面下方任务日志中的归档摘要、模块提交和平台。确认后点击审核通过并发布。暂不发布时归档继续留在 Dev。目录发生变化时重新审核。
+- **快照历史** 支持管理员按渠道恢复整个应用或模块目录。Dev 回滚后暂停自动同步，在渠道页恢复。已安装设备不会自动降级。
+- **任务记录** 显示最近 100 项任务摘要，详细日志在服务端内存中保留最近 50 项。失败时工作台显示提醒，开启桌面通知后页面保持登录期间可收到浏览器通知。关闭页面后可重新登录查看记录。
+- **账号权限** 管理员可以调整普通账号角色或停用账号。创建账号、轮换令牌和指定管理员在本机配置中完成。
+- **独立打包** 沿用原有的项目选择、版本、平台及取消操作，输出到独立 Workspace，不会绕过 Stable 审核。
 
-使用 Node.js 22.x（≥22.22.3）、24.x（≥24.15.0）或 26+，npm 基线为 11.19.1。依赖已统一为 Angular/CLI 22.2.1、TypeScript 6.0.3、RxJS 7.8.2、Vitest 5.0.3 与 jsdom 30.1.2。
-
-新检出先执行 `npm ci`，再执行 `npm start`；使用项目脚本可以确保监听 4201。升级时先运行 `npm outdated`，修改 `package.json` 后执行 `npm update`，同时提交锁文件。Angular 的 TypeScript 约束为 `>=6.0 <6.1`，不要使用强制安装绕过 peer 冲突。验收命令为 `npm run build` 与 `npm test -- --watch=false`。
-
-完整环境、官网 API 与文档维护流程见[官网开发教程](https://relaxkon.com/docs/zh-CN/latest/getting-started/development)。
-
-## 常用命令
-
-| 命令 | 用途 |
-| --- | --- |
-| `npm start` | 启动开发服务器，访问 <http://localhost:4201/>；源码变更后自动重载 |
-| `npm run build` | 生成生产构建，输出到 `dist/` |
-| `npm test -- --watch=false` | 运行 Vitest 单元测试 |
-| `ng generate component component-name` | 创建组件 |
-| `ng generate --help` | 查看其他代码生成选项 |
-
-Angular CLI 命令详见[官方文档](https://angular.dev/tools/cli)。
+系统本体仍由 RelaxKonOS/deployment/AI_RELEASE.md 指导发布。渠道 CLI 说明见 Backend/RelaxKonBuild/README.md。

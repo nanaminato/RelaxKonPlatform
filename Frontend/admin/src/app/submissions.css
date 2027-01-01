@@ -1,0 +1,8 @@
+:host { display:block }
+textarea,form select { display:block; width:100%; margin:8px 0; padding:10px; background:var(--surface); color:inherit; font:inherit; border:1px solid var(--line-strong); border-radius:9px }
+textarea { min-height:76px; resize:vertical }
+strong { display:block; overflow-wrap:anywhere }
+.items button { margin-top:10px; overflow-wrap:anywhere }
+.items button[aria-pressed=true] { border-color:var(--accent-line) }
+code { margin:5px 0 }
+p { white-space:pre-wrap }

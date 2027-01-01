@@ -1,0 +1,97 @@
+<header>
+  <div><h2>{{developer ? '我的投稿' : '社区投稿审核'}}</h2>
+    <span>本地模拟 AI · 仅记录审核结果，不执行源码、不构建、不上架</span>
+  </div>
+  @if (developer) {
+    <button class="primary" [disabled]="pending() || !projects().length" (click)="edit()">新建投稿</button>
+  }
+</header>
+@if (error()) { <p role="alert">{{error()}}</p> }
+@if (developer && !projects().length) { <p>暂无可投稿项目，请联系管理员登记本地仓库和包 ID。</p> }
+<div class="workspace">
+  <section>
+    <nav>
+      <select aria-label="筛选审核状态" [(ngModel)]="filter" (ngModelChange)="select(visible[0]?.key ?? '')" [disabled]="pending() || editing()">
+        <option value="">全部记录</option><option value="pending">待审核及复审</option><option value="return">已退回</option>
+        <option value="approve">已通过</option><option value="reject">已拒绝</option>
+      </select>
+      <button [disabled]="pending()" (click)="load()">刷新</button>
+    </nav>
+    <div class="items">
+      @for (row of visible; track row.key) {
+        <button (click)="select(row.key)" [disabled]="pending()" [attr.aria-pressed]="row.key === current() && !editing()">
+          <small>{{label(row)}} · 第 {{row.revision}} 次</small>
+          <strong>{{row.request.id}}</strong>
+          <span>{{row.author}} · {{row.request.version}} · {{row.request.commit.slice(0,9)}}</span>
+        </button>
+      } @empty { <p>暂无匹配的投稿</p> }
+    </div>
+  </section>
+  <section>
+    @if (editing() && developer) {
+      <h2>{{form.previous ? '修改并申请复审' : '新建投稿'}}</h2>
+      <form #draft="ngForm" (ngSubmit)="save()">
+        <label>登记项目
+          <select name="projectId" [ngModel]="form.kind + ':' + form.id" [disabled]="!!form.previous"
+            (ngModelChange)="form.kind=$event.split(':')[0]; form.id=$event.split(':')[1]; form.rids=[]">
+            @for (p of projects(); track p.kind + p.id) { <option [value]="p.kind + ':' + p.id">{{p.kind}} · {{p.id}}</option> }
+          </select>
+        </label>
+        <label>版本<input name="version" [(ngModel)]="form.version" [readonly]="!!form.previous" placeholder="1.0.0" required></label>
+        <label>完整提交号<input name="commit" [(ngModel)]="form.commit" placeholder="git rev-parse HEAD" required></label>
+        <label>仓库内项目路径<input name="project" [(ngModel)]="form.project" placeholder="src/Example.csproj" required></label>
+        <label>许可证<input name="license" [(ngModel)]="form.license" placeholder="MIT" required></label>
+        @if (form.kind === 'module') {
+          <fieldset><legend>目标平台</legend>
+            @for (rid of platforms; track rid) {
+              <label><input type="checkbox" [checked]="form.rids.includes(rid)" (change)="toggle(rid)"> {{rid}}</label>
+            }
+          </fieldset>
+        }
+        <label>申请权限及用途<textarea name="permissions" [(ngModel)]="form.permissions" maxlength="1000" required></textarea></label>
+        <label>本次变更说明<textarea name="notes" [(ngModel)]="form.notes" maxlength="1000" required></textarea></label>
+        <label><input type="checkbox" name="consent" [(ngModel)]="form.consent" required> 我有权提交这些源码，并同意本地保存快照用于审核。</label>
+        <div class="actions">
+          <button class="primary" [disabled]="draft.invalid || pending() || (form.kind==='module' && !form.rids.length)">提交审核</button>
+          <button type="button" [disabled]="pending()" (click)="editing.set(false)">取消</button>
+        </div>
+      </form>
+    } @else if (selected; as row) {
+      <small>{{label(row)}} · 第 {{row.revision}} 次 · {{date(row.report.time)}}</small>
+      <h2>{{row.request.id}} · {{row.request.version}}</h2>
+      <span>{{row.author}} · {{row.request.kind}} · {{row.request.license}} {{row.request.rids.join(' ')}}</span>
+      <p>变更说明　{{row.request.notes}}</p><p>权限用途　{{row.request.permissions}}</p>
+      <code>{{row.request.project}}</code><code>Git　{{row.request.commit}}</code><code>快照 SHA-256　{{row.snapshot}}</code>
+      @if (row.request.previous) { <button (click)="select(row.request.previous)">查看上次退回意见</button> }
+      <h3>模拟 AI 报告 · {{row.report.policy}}</h3>
+      <p>{{row.report.verdict}}</p>
+      @for (f of row.report.findings; track $index) {
+        <div class="event"><code>{{f.path}} {{f.line ? '第 '+ f.line +' 行' : ''}}</code>{{f.message}}</div>
+      }
+      <details><summary>文件变化 · {{row.changes.length}}</summary>
+        @for (change of row.changes; track change) { <code>{{change}}</code> }
+      </details>
+      <details><summary>快照清单 · {{row.files.length}}</summary>
+        <div class="items">
+          @for (file of row.files; track file.path) {
+            @if (!developer) { <button (click)="view(row.key,$index)">{{file.path}}</button> } @else { <span>{{file.path}}</span> }
+            <code>{{file.bytes}} B · {{file.sha256}}</code>
+          }
+        </div>
+      </details>
+      @if (preview()) { <pre>{{preview()}}</pre> }
+      @if (row.decision; as d) {
+        <h3>{{label(row)}} · {{d.reviewer}}</h3><span>{{date(d.time)}}</span>
+        <p>{{d.comment}}</p>
+        @if (developer && canRevise) { <button class="primary" (click)="edit(row)">修改并申请复审</button> }
+      } @else if (!developer) {
+        <label>审核意见<textarea [(ngModel)]="comment" maxlength="1000" placeholder="请说明结论、依据或需修正的内容"></textarea></label>
+        <div class="actions">
+          <button class="primary" [disabled]="pending() || !comment.trim()" (click)="save('approve')">审核通过</button>
+          <button [disabled]="pending() || !comment.trim()" (click)="save('return')">退回修改</button>
+          <button [disabled]="pending() || !comment.trim()" (click)="save('reject')">拒绝投稿</button>
+        </div>
+      }
+    } @else { <p>选择一条投稿查看快照与审核记录。</p> }
+  </section>
+</div>

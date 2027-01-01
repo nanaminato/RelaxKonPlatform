@@ -1,0 +1,12 @@
+# Include inside a dedicated HTTPS server for ModulePublishing.ArtifactOrigin.
+# The public RelaxKonServer API verifies catalogs and only serves listed packages.
+# Never proxy the local publisher port or expose the build workspace.
+location ~ ^/(apps/catalog\.json|apps/[a-z0-9.-]+/[0-9]+\.[0-9]+\.[0-9]+\.roapp|stable/catalog\.json|[a-z0-9][a-z0-9.-]*\.rkmodule)$ {
+    limit_except GET { deny all; }
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_cache off;
+    proxy_pass http://127.0.0.1:5062;
+}
+location / { return 404; }

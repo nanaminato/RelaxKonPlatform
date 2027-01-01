@@ -1,10 +1,12 @@
 # RelaxKon 官网前端
 
+> [RelaxKonPlatform](../../README.md) · Run npm commands from the platform root.
+
 [English](./README.en.md) · [日本語](./README.ja.md)
 
 官网 <https://relaxkon.com> · 产品源码仓库 <https://github.com/nanaminato/RelaxKonOS>
 
-`RelaxKon/` 是 RelaxKon 官网的 **Angular 22.2.1** 客户端，浏览器侧的一切都在这里：布局、路由、页面、主题切换、运行时 UI 语言切换与类型化 API 客户端。文档、发布说明、下载清单和 FAQ 的正文由 `RelaxKonServer` 提供，本仓库只负责渲染。
+`RelaxKon/` 是 RelaxKon 官网的 **Angular 22.2.1** 客户端，浏览器侧的一切都在这里：布局、路由、页面、主题切换、运行时 UI 语言切换与类型化 API 客户端。文档、发布说明、下载清单和 FAQ 的正文由 `RelaxKonServer` 提供，官网前端负责渲染。
 
 颜色、间距、圆角与阴影等设计令牌统一定义在 `src/styles.scss`。
 
@@ -21,8 +23,8 @@
 | --- | --- |
 | `npm ci` | 按锁文件安装依赖 |
 | `npm start` | 开发服务器 <http://localhost:4200>，按 `proxy.conf.json` 代理 `/api` 与 `/relaxkonos` |
-| `npm run build` | 生产构建，输出到 `dist/RelaxKon/browser`；`prebuild` 会先重建 `sitemap.xml` |
-| `npm run watch` | 以开发配置监听构建 |
+| `npm run build:website` | 生产构建，输出到 `dist/website/browser`；`assets:sitemap` 会先重建 `sitemap.xml` |
+| `npm run watch:website` | 以开发配置监听构建 |
 | `npm test` | 单元测试（Vitest，`@angular/build:unit-test`）；默认监听，跑一次加 `-- --watch=false` |
 | `npm run verify:i18n` | 三语词典对齐 + 模板引用键校验（依次运行两个 verify-i18n 脚本） |
 | `npm run verify:doc-images` | 教程截图清单与三语引用校验 |
@@ -31,7 +33,7 @@
 
 > `ng serve` 只在启动时读取 `proxy.conf.json`。**改过代理配置必须重启 `npm start`**，热重载不会重载代理，否则 `/api/*` 会返回 502。
 
-> `npm run build` 会先跑 `prebuild`（`tools/generate-sitemap.mjs`），所以每次构建的 sitemap 都是新的；找不到 `RelaxKonServer` 内容目录时只写入静态路由，不算失败。
+> `npm run build:website` 会先跑 `assets:sitemap`（`tools/generate-sitemap.mjs`），所以每次构建的 sitemap 都是新的；找不到 `RelaxKonServer` 内容目录时只写入静态路由，不算失败。
 
 生产构建预算：initial 500 kB 警告、1 MB 失败；单个组件样式 8 kB 警告、16 kB 失败。
 
@@ -147,7 +149,7 @@ Angular 要求 TypeScript `>=6.0 <6.1`。当前基线：Angular 22.2.1、TypeScr
 1. `npm outdated` 看差距；
 2. 改 `package.json` 后执行 `npm update`；
 3. **锁文件与 `package.json` 一起提交**，否则 `npm ci` 会因两者不一致而失败；
-4. 跑 `npm run build` 与 `npm test -- --watch=false`，确认预算与用例都没破。
+4. 跑 `npm run build:website` 与 `npm run test:website`，确认预算与用例都没破。
 
 ## 代码约定
 
@@ -177,6 +179,6 @@ Angular 要求 TypeScript `>=6.0 <6.1`。当前基线：Angular 22.2.1、TypeScr
 ```bash
 npm run verify:i18n          # 词典三语对齐 + 引用键存在
 npm run verify:doc-images    # 截图清单与三语引用
-npm test -- --watch=false    # 单元测试
-npm run build                # 生产构建（含 sitemap 重建）
+npm run test:website    # 单元测试
+npm run build:website                # 生产构建（含 sitemap 重建）
 ```

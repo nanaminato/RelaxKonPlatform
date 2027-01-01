@@ -1,17 +1,19 @@
 # RelaxKon 公式サイト API
 
+> [RelaxKonPlatform](../README.md) · Backend commands below use this directory.
+
 [中文](./README.md) · [English](./README.en.md)
 
 ウェブサイト <https://relaxkon.com> · 製品ソースリポジトリ <https://github.com/nanaminato/RelaxKonOS>
 
-`RelaxKonServer/RelaxKonServer` は **ASP.NET Core 10** で公式サイトの REST API を提供し、ドキュメントとサイトコンテンツを管理します。ページと静的リソースは独立したフロントエンドプロジェクトが配信し、このサーバーは Razor・MVC・Angular のページをホストしません。RelaxKonOS の公開パッケージは、管理されたダウンロード API からストリーミング配信します。
+`Backend/RelaxKonServer` は **ASP.NET Core 10** で公式サイトの REST API を提供し、ドキュメントとサイトコンテンツを管理します。ページと静的リソースは独立したフロントエンドプロジェクトが配信し、このサーバーは Razor・MVC・Angular のページをホストしません。RelaxKonOS の公開パッケージは、管理されたダウンロード API からストリーミング配信します。
 
-同じソリューションには `RelaxKonPublisherServer` も含まれます。ループバックのみに束縛するローカル公開 API で、RelaxKonOS とコンテンツの成果物を別の出力ディレクトリへ書き出し、公開サイトの配信には関与しません。詳しくは[ローカル公開 API](#ローカル公開-apirelaxkonpublisherserver)を参照してください。
+同じソリューションには `RelaxKonPublisherServer` も含まれます。ループバックのみに束縛するローカル公開 API で、RelaxKonBuild でアプリとサーバーモジュールを公開し、公開サイトの配信には関与しません。詳しくは[ローカル公開 API](#ローカル公開-apirelaxkonpublisherserver)を参照してください。
 
 ## ローカルでの実行
 
 - **.NET 10 SDK** をインストールします。
-- このディレクトリで `dotnet restore` を実行します。ソリューションには 2 つのプロジェクトがあるため、起動時に指定が必要です。`dotnet watch run --project RelaxKonServer`（サイト API）または `dotnet watch run --project RelaxKonPublisherServer`（ループバック 5112 のみのローカル公開 API）。リポジトリ直下の `dotnet run` は「実行するプロジェクトが見つかりません」で失敗します。
+- このディレクトリで `dotnet restore ../RelaxKonPlatform.sln` を実行します。ソリューションには 3 つのプロジェクトがあるため、起動時に指定が必要です。`dotnet watch run --project RelaxKonServer`（サイト API）または `dotnet watch run --project RelaxKonPublisherServer`（ループバック 5112 のみのローカル公開 API）。リポジトリ直下の `dotnet run` は「実行するプロジェクトが見つかりません」で失敗します。
 - 起動プロファイルは `RelaxKonServer/Properties/launchSettings.json` にあります。`https` プロファイルは `https://localhost:7252` と `http://localhost:5062` の両方を、`http` プロファイルは `5062` のみを待ち受けます。
 - 初回は `dotnet dev-certs https --trust` で開発用証明書を信頼させます（Windows/macOS）。Linux ではブラウザーの信頼ストアへ証明書をインポートしてください。
 
@@ -130,14 +132,7 @@ ZIP の展開先がアプリケーションの作業ディレクトリです。�
 
 ## ローカル公開 API（RelaxKonPublisherServer）
 
-`RelaxKonPublisherServer/` は同じソリューションの 2 つ目のプロジェクトで、ローカルでのみ動作します。`Program.cs` が `http://127.0.0.1:5112` と `http://[::1]:5112` に直接バインドし、Web UI もコマンドライン引数もありません。RelaxKonOS のクライアント／サーバーパッケージとコンテンツ一覧を**独立した出力ディレクトリ**（`Downloads/`、`ReleaseDelivery/`、`publisher-manifest.json`）に生成し、公開中の `RelaxKonServer/Content/` には書き込みません。
-
-- **設定**：`appsettings.Local.example.json` を git 管理外の `appsettings.Local.json` にコピーし、ローカルの絶対パスを記入します。`PublisherPaths`（`RelaxKonOSPath`、`RelaxKonServerPath`、`ContentOutputPath`）と `AndroidImport`（取り込みディレクトリ、期待パッケージ名、証明書フィンガープリント、検証ツールのパス）がここに入ります。keystore・alias・パスワードは署名機だけのもので、この設定に**書いてはいけません**。
-- **エンドポイント**（接頭辞 `api/publisher`）：`GET settings` は既定パスを返し、`POST preview` は事前検査・既存パッケージ・変更一覧を返し、`POST generate` はジョブを開始して 202 を返し、`GET jobs/{id}` は状態、`POST jobs/{id}/cancel` はキャンセル要求です。
-- **進捗の配信**：SignalR ハブは `/hubs/publisher` にあり、`Subscribe(jobId)` で `jobUpdated` を受け取れます。`StartPreview` を使えば接続上で事前検査の結果を取得できます。CORS は `localhost:4200` と `:4201`（サイトとローカル作業台）のみ許可します。
-- **出力の置き換え**では、旧内容をまず丸ごと `artifacts/recovery/<タイムスタンプ>-<ジョブ ID>/` へリネームし（直近 5 件を保持）、検証済みのステージング結果を移します。リネームがロックで妨げられた場合は約 14 秒バックオフで再試行し、それでも失敗すれば元の名前へ戻します。新旧どちらも再帰削除しません。
-- **サーバーパッケージ**は Server、Guardian.Agent、PrivilegedHelper、ServerModuleHost を自己完結で順に公開し、payload のキーは `server`、`guardian`、`privilegedHelper`、`moduleHost` です。`RelaxKonOS.ServerModuleHost` が欠けると、パーソナルモードとシステムモードが Helper のインストール段階で失敗するため、他の 3 つと同じく必須です。
-- **モジュールホスト**：`ServerModuleHost` は RelaxKonOS のサーバーモジュール用の独立ホストプロセスで、モジュール単位の認可、制限付きストレージ、stderr ログの境界はこの中にあります。サーバー ZIP はその配布物にすぎません。モジュール対応は 2026-10-28 にソースへ入り、公開済み 0.2.0-v1a より後です。一覧、駐留ポリシー、`.rkmodule` の契約は製品リポジトリの `docs/architecture/RelaxKonOS.ServerModule*.md`、利用者向けはサイトの `concepts/server-modules` を参照してください。
+ローカル公開ツールの対象はデスクトップアプリとサーバーモジュールです。[ビルド](RelaxKonBuild/README.md) と [API](RelaxKonPublisherServer/README.md) を参照してください。システム本体は RelaxKonOS の deployment/AI_RELEASE.md に従って公開します。
 
 ## キャッシュとセキュリティ
 
@@ -164,6 +159,6 @@ ZIP の展開先がアプリケーションの作業ディレクトリです。�
 node tools/verify-doc-order.mjs
 node tools/verify-doc-links.mjs
 node tools/verify-release-inventory.mjs
-dotnet build RelaxKonServer/RelaxKonServer.csproj --no-restore
-dotnet run --project Tests/PublisherPackaging.Tests   # パッケージングの不変条件：ZIP・マニフェスト・LF スクリプト・検証器
+dotnet build Backend/RelaxKonServer.csproj --no-restore
+dotnet run --project Tests/PublisherPackaging.Tests
 ```

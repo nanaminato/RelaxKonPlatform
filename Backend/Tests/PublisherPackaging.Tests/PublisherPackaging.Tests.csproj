@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../RelaxKonPublisherServer/RelaxKonPublisherServer.csproj" />
+    <ProjectReference Include="../../RelaxKonServer/RelaxKonServer.csproj" />
   </ItemGroup>
 </Project>

@@ -1,451 +1,174 @@
 <main>
-  <a class="skip-link" href="#plan" (click)="goToStep('plan', $event)">跳到发布计划</a>
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-icon"><app-icon name="package" /></span>
-      <div class="brand-text">
-        <p class="eyebrow">RelaxKon · 本机维护者工具</p>
-        <h1>发布工作台</h1>
-        <p class="subtitle">检查发布计划并生成独立交付物。</p>
-      </div>
-    </div>
-    <div class="badges">
-      <span class="badge local"><app-icon name="shield" />仅本机访问</span>
-      <span class="badge" [class.online]="realtimeConnected" [class.offline]="!realtimeConnected">
-        <i aria-hidden="true"></i>{{ realtimeConnected ? '实时服务已连接' : '实时服务未连接' }}
-      </span>
-    </div>
+  <header>
+    <div><small>RELAXKON · 本机发布者</small><h1>发布工作台</h1></div>
+    @if (user(); as u) {
+      <nav><span>{{ u.name }} · {{ u.role }}</span>
+        @if (!developer && supportsNotifications) {
+          <button (click)="toggleNotifications()">{{ notifications() ? '关闭桌面通知' : '开启失败通知' }}</button>
+        }
+        <button (click)="logout()">退出</button>
+      </nav>
+    }
   </header>
-
-  <p class="notice" [class.is-error]="!!error" [class.is-warn]="!error && noticeTone === 'warn'" [class.is-ok]="!error && noticeTone === 'ok'" [attr.role]="error ? 'alert' : 'status'" aria-live="polite">
-    <app-icon [name]="error ? 'info' : noticeTone === 'ok' ? 'check' : 'info'" />
-    <span>{{ error || message }}</span>
-    @if (error && !realtimeConnected) {
-      <button class="link retry" type="button" (click)="retryConnection()">重新连接</button>
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  @if (!user()) {
+    <section class="login">
+      <form (ngSubmit)="login()">
+        <h2>登录本机发布服务</h2>
+        <label>访问令牌<input type="password" name="token" [(ngModel)]="token" autocomplete="off" required></label>
+        <button class="primary" [disabled]="!token.trim()">登录</button>
+      </form>
+    </section>
+  } @else {
+    <nav class="tabs">
+      @for (tabName of (developer ? ['社区投稿'] : ['渠道发布','社区投稿','快照历史','任务记录','独立打包','账号权限']); track tabName) {
+        @if ((tabName !== '社区投稿' || developer || reviewer) && (tabName !== '账号权限' || admin) && (tabName !== '独立打包' || builder)) {
+          <button [attr.aria-pressed]="page === tabName" (click)="page=tabName; tabName==='独立打包' ? refresh() : update()">{{ tabName }}</button>
+        }
+      }
+    </nav>
+    @if (page === '社区投稿' && (developer || reviewer)) {
+      <app-submissions [api]="submissionApi" [developer]="developer" />
     }
-    @if (error) {
-      <button class="notice-close" type="button" (click)="dismissError()" aria-label="关闭提示"><app-icon name="close" /></button>
+    @if (failure; as f) {
+      @if (dismissed() !== f.id) {
+        <section role="alert" class="row"><div>任务失败 · {{ f.step }}<span>{{ date(f.startedAt) }} · {{ f.error }}</span></div>
+          <button (click)="dismissed.set(f.id)">知道了</button></section>
+      }
     }
-  </p>
-
-  <div class="release-tabs" role="tablist" aria-label="发布类型" (keydown)="onTabKey($event)">
-    <button id="release-tab-version" type="button" role="tab" aria-controls="release-panel"
-      [attr.aria-selected]="!isModuleRelease" [attr.tabindex]="isModuleRelease ? -1 : 0"
-      [disabled]="busy" (click)="selectReleaseTab('version')">版本发布</button>
-    <button id="release-tab-module" type="button" role="tab" aria-controls="release-panel"
-      [attr.aria-selected]="isModuleRelease" [attr.tabindex]="isModuleRelease ? 0 : -1"
-      [disabled]="busy" (click)="selectReleaseTab('module')">模块发布</button>
-  </div>
-
-  <div id="release-panel" role="tabpanel" [attr.aria-labelledby]="'release-tab-' + activeTab">
-  <nav class="workflow" aria-label="发布流程">
-    @for (step of steps; track step.id) {
-      <a class="step" [href]="'#' + step.id" [class.is-done]="step.done" [class.is-failed]="step.failed" [class.is-active]="step.active" [attr.aria-current]="step.active ? 'step' : null" (click)="goToStep(step.id, $event)">
-        <span class="step-no">
-          @if (step.done) {
-            <app-icon name="check" />
-          } @else if (step.failed) {
-            <app-icon name="close" />
-          } @else {
-            <span>{{ step.no }}</span>
-          }
-        </span>
-        <span class="step-text"><strong>{{ step.title }}</strong><small>{{ step.hint }}</small></span>
-      </a>
-    }
-  </nav>
-
-  <section id="paths" class="card">
-    <div class="section-head">
-      <div class="section-title"><span class="step-chip">01</span><h2><app-icon name="folder" />本机绝对路径</h2></div>
-      <p class="section-description">指定构建来源与生成位置。路径会保存在当前浏览器，构建前由后端重新校验。</p>
-    </div>
-    <div class="path-grid">
-      <label class="field" [class.is-filled]="!!paths.relaxKonOSPath.trim()">
-        <span class="field-label"><app-icon name="code" />RelaxKonOS 源码<span class="field-tag">构建输入</span></span>
-        <input [(ngModel)]="paths.relaxKonOSPath" (ngModelChange)="onModuleSourceChange()" (blur)="discoverModules()" placeholder="必须包含 RelaxKonOS.sln" spellcheck="false" autocomplete="off">
-        <small>源码目录必须包含 <code>RelaxKonOS.sln</code>。</small>
-      </label>
-      <label class="field" [class.is-filled]="!!paths.relaxKonServerPath.trim()">
-        <span class="field-label"><app-icon name="server" />RelaxKonServer 来源<span class="field-tag">只读</span></span>
-        <input [(ngModel)]="paths.relaxKonServerPath" (ngModelChange)="onSharedPathChange()" placeholder="必须包含 Content" spellcheck="false" autocomplete="off">
-        <small>从此目录读取现有下载清单与历史包，发布者不会修改它。</small>
-      </label>
-      <label class="field" [class.is-filled]="!!outputPath.trim()" [class.has-error]="outputOverlapsSource">
-        <span class="field-label"><app-icon name="folder" />{{ isModuleRelease ? '模块输出目录' : '版本输出目录' }}<span class="field-tag output">生成位置</span></span>
-        <input [(ngModel)]="outputPath" (ngModelChange)="markDirty()" placeholder="不得位于来源 Content 内" spellcheck="false" autocomplete="off">
-        <small>使用独立目录，不能位于来源 Content 内。</small>
-      </label>
-    </div>
-    @if (outputOverlapsSource) {
-      <p class="inline-alert"><app-icon name="info" /><span>输出目录位于 RelaxKonServer 的 <code>Content</code> 内，后端会拒绝这次构建。请改用独立目录。</span></p>
-    }
-  </section>
-
-  <section class="grid card" id="plan">
-    <div class="plan-main">
-      <div class="section-head">
-        <div class="section-title"><span class="step-chip">02</span><h2><app-icon name="package" />本次发布计划</h2></div>
-        <p class="section-description">{{ isModuleRelease ? '选择要发布的模块及各自的目标平台。' : '填写版本号，选择要生成的版本产物。' }}</p>
-      </div>
-
-      <div class="version-row">
-        <label class="field"><span class="field-label">版本号</span>
-          <input [(ngModel)]="version" (ngModelChange)="markDirty()" placeholder="例如 0.2.0" spellcheck="false" autocomplete="off">
-          <span class="field-meta">
-            <small>{{ isModuleRelease ? '模块版本采用三段数字，已生成的模块版本和平台组合不可覆盖。' : '允许复用同一版本做本地测试；替换已有输出前会再次确认。' }}</small>
-            <span class="field-state" [class.ok]="versionValid" [class.bad]="!!version.trim() && !versionValid">
-              <app-icon [name]="versionValid ? 'check' : 'info'" />{{ !version.trim() ? '待填写' : versionValid ? '格式有效' : '格式无效' }}
-            </span>
-          </span>
-        </label>
-      </div>
-
-      @if (isModuleRelease) {
-      <fieldset class="runtime-group">
-        <legend><span class="legend-title">独立服务端模块</span><span class="legend-count">已选 {{ moduleSelections.length }} 个模块 · {{ moduleTargetCount }} 个包</span>
-          <span class="legend-actions"><button class="link" type="button" (click)="discoverModules()" [disabled]="discoveringModules || !paths.relaxKonOSPath.trim()">重新扫描</button></span>
-        </legend>
-        @if (discoveringModules) { <p class="hint" role="status">正在扫描模块发布配置…</p> }
-        @else if (moduleDiscoveryError) { <p class="hint" role="alert">{{ moduleDiscoveryError }}</p> }
-        @else if (!modules.length) { <p class="hint">当前路径下未发现模块发布配置。</p> }
-        @for (module of modules; track module.moduleId) {
-          <fieldset class="runtime-group">
-            <legend><label><input type="checkbox" [checked]="moduleRids(module.moduleId).length === module.rids.length"
-              [indeterminate]="moduleRids(module.moduleId).length > 0 && moduleRids(module.moduleId).length < module.rids.length"
-              (change)="selectModule(module, $any($event.target).checked)"> {{ module.name }} · {{ module.moduleId }}</label></legend>
-            <div class="runtime-checks">
-              @for (rid of module.rids; track rid) {
-                <label class="runtime" [class.is-checked]="moduleRids(module.moduleId).includes(rid)">
-                  <input type="checkbox" [checked]="moduleRids(module.moduleId).includes(rid)" (change)="toggleModuleRid(module.moduleId, rid, $any($event.target).checked)">
-                  <span>{{ rid }}</span>
-                </label>
+    @if (dashboard(); as d) {
+      @if (page === '渠道发布' || page === '快照历史') {
+        <div class="feeds">
+          @for (feed of [d.dev,d.stable]; track feed.channel) {
+            <section>
+              <small>{{ feed.channel === 'dev' ? (d.automatic ? '自动同步' : '手动同步') : '审核后发布' }}</small>
+              <h2>{{ feed.channel === 'dev' ? 'Dev' : 'Stable' }}</h2>
+              <div [class.warn]="feed.expiry && health(feed) !== '有效'">模块签名 · {{ health(feed) }} · 序号 {{ feed.sequence ?? '—' }}</div>
+              <span>{{ date(feed.expiry) }}</span>
+              @if (page === '渠道发布') {
+                <div class="actions">
+                  @if (feed.channel === 'dev' && builder) {
+                    <button class="primary" [disabled]="busy() || !!feed.paused.length" (click)="action('sync','dev')">同步 Git 并发布</button>
+                  }
+                  @if (admin && feed.expiry) {
+                    <button [disabled]="busy()" (click)="action('renew',feed.channel)">续签目录</button>
+                  }
+                </div>
+                @for (k of feed.paused; track k) {
+                  <p class="warn">{{ k }} 已回滚，Dev 自动发布暂停</p>
+                  @if (admin) { <button [disabled]="busy()" (click)="action('resume','dev',k)">恢复回滚前目录并继续</button> }
+                }
+                <details><summary>已发布归档 · {{ feed.packages.length }}</summary>
+                  <div class="items">@for (pkg of feed.packages; track $index) {
+                    <p>{{ pkg.id }} · {{ pkg.version }} {{ pkg.rid }}<code>{{ pkg.digest }}</code></p>
+                  }</div>
+                </details>
+              } @else {
+                @for (event of feed.history; track $index) {
+                  <div class="event">
+                    <strong>{{ event.kind }} · {{ event.action.split(' ')[0] }}</strong>
+                    <span>{{ date(event.time) }} · {{ event.actor }}</span>
+                    <details><summary>快照 {{ event.snapshot.slice(0,12) }}</summary><code>{{ event.action }}</code><code>{{ event.snapshot }}</code></details>
+                    @if (admin) { <button [disabled]="busy()" (click)="action('rollback',feed.channel,event.kind,undefined,event.snapshot)">回滚至此快照</button> }
+                  </div>
+                } @empty { <p>暂无历史快照</p> }
               }
-            </div>
+            </section>
+          }
+        </div>
+        @if (page === '渠道发布') {
+          <section><h2>待发布至 Stable</h2>
+            @for (pkg of candidates; track $index) {
+              <div class="row"><div><strong>{{ pkg.id }}</strong><span>{{ pkg.kind }} · {{ pkg.version }}</span></div>
+                @if (reviewer) { <button [disabled]="busy()" (click)="action('review','stable',pkg.kind,pkg)">审核归档</button> }
+              </div>
+            } @empty { <p>没有待审核的版本</p> }
+          </section>
+        }
+      }
+    }
+    @if (page === '任务记录') {
+      <section><h2>最近任务</h2>
+        @for (task of tasks(); track task.id) {
+          <div class="row"><div>{{ task.step }}<span>{{ task.actor }} · {{ date(task.startedAt) }}</span>
+            @if (task.error) { <div role="alert">{{ task.error }}</div> }</div><strong>{{ task.state }}</strong>
+          </div>
+        } @empty { <p>暂无任务</p> }
+      </section>
+    }
+    @if (page === '账号权限' && admin) {
+      <section><h2>账号权限</h2><p>构建员可发布 Dev，审核员可审核并发布 Stable。管理员负责续签和回滚。</p>
+        @for (a of accounts(); track a.name) {
+          <div class="row">{{ a.name }}
+            @if (a.role === 'admin') { <strong>管理员</strong> } @else {
+              <select [attr.aria-label]="a.name" [ngModel]="a.role" (ngModelChange)="setRole(a.name,$event)">
+                @if (a.developer) { <option value="developer">开发者</option> } @else {
+                <option value="viewer">只读</option><option value="builder">构建员</option>
+                <option value="reviewer">审核员</option> }<option value="disabled">停用</option>
+              </select>
+            }
+          </div>
+        }
+      </section>
+    }
+    @if (page === '独立打包' && builder) {
+      <p>独立打包使用原工作目录，不会更新 Dev 或 Stable。</p>
+  <div class="workspace">
+    <section>
+      <nav>
+        <button [disabled]="busy()" [attr.aria-pressed]="kind === 'app'" (click)="tab('app')">客户端应用</button>
+        <button [disabled]="busy()" [attr.aria-pressed]="kind === 'module'" (click)="tab('module')">服务端模块</button>
+      </nav>
+      <input type="search" aria-label="搜索项目" placeholder="搜索名称或 ID" [(ngModel)]="search">
+      <div class="items">
+        @for (item of items; track item.id) {
+          <button [disabled]="busy()" [attr.aria-pressed]="selected()?.id === item.id" (click)="select(item)">
+            <strong>{{ item.name }}</strong><span>{{ item.id }}</span>
+          </button>
+        } @empty { <p>{{ loading() ? '读取项目中…' : '没有匹配的项目' }}</p> }
+      </div>
+    </section>
+    <section>
+      @if (selected(); as item) {
+        <small>{{ kind === 'app' ? '应用包 · .roapp' : '模块包 · .rkmodule' }}</small>
+        <h2>{{ item.name }}</h2><code>{{ item.id }}</code>
+        @if (kind === 'app') {
+          <p>清单版本 <strong>{{ item.version }}</strong></p>
+          <p>发布到 AppDelivery，保留已收录的版本。</p>
+        } @else {
+          <label>发布版本<input [disabled]="busy()" placeholder="1.0.0" [(ngModel)]="version"></label>
+          <fieldset><legend>目标平台</legend>
+            @for (rid of item.rids; track rid) {
+              <label><input type="checkbox" [checked]="rids.includes(rid)" [disabled]="busy()" (change)="toggle(rid)"> {{ rid }}</label>
+            }
           </fieldset>
+          <p>所有选中平台通过验证后更新 ModuleDelivery 签名目录。</p>
         }
-      </fieldset>
+        <button class="primary" [disabled]="!ready || loading()" (click)="publish()">构建并发布到本地目录</button>
+      } @else { <h2>请选择应用或模块</h2> }
 
-      } @else {
-      <fieldset class="runtime-group">
-        <legend><span class="legend-title"><app-icon name="windows" />客户端目标平台</span><span class="legend-count">已选 {{ selectedClientRuntimes.length }}/{{ clientRuntimes.length }}</span><span class="legend-actions"><button class="link" type="button" (click)="selectAllClient()">全选</button><button class="link" type="button" (click)="clearClient()">清空</button></span></legend>
-        <div class="runtime-checks">
-          @for (runtime of clientRuntimes; track runtime) {
-            <label class="runtime" [class.is-checked]="isClientRuntimeSelected(runtime) && buildClient" [class.is-muted]="!buildClient">
-              <input type="checkbox" [checked]="isClientRuntimeSelected(runtime)" (change)="toggleClientRuntime(runtime, $any($event.target).checked)" [disabled]="!buildClient">
-              <app-icon [name]="runtimeIcon(runtime)" />
-              <span>{{ runtimeName(runtime) }}<small>{{ runtime }}</small></span>
-            </label>
-          }
-        </div>
-        <p class="hint">macOS 客户端仅提供 Apple Silicon（osx-arm64）便携 ZIP。{{ buildClient ? '' : '当前未启用客户端 ZIP，平台选择不会生效。' }}</p>
-      </fieldset>
-
-      <fieldset class="runtime-group">
-        <legend><span class="legend-title"><app-icon name="server" />服务端目标平台</span><span class="legend-count">已选 {{ selectedServerRuntimes.length }}/{{ serverRuntimes.length }}</span><span class="legend-actions"><button class="link" type="button" (click)="selectAllServer()">全选</button><button class="link" type="button" (click)="clearServer()">清空</button></span></legend>
-        <div class="runtime-checks">
-          @for (runtime of serverRuntimes; track runtime) {
-            <label class="runtime" [class.is-checked]="isServerRuntimeSelected(runtime) && buildServer" [class.is-muted]="!buildServer">
-              <input type="checkbox" [checked]="isServerRuntimeSelected(runtime)" (change)="toggleServerRuntime(runtime, $any($event.target).checked)" [disabled]="!buildServer">
-              <app-icon [name]="runtimeIcon(runtime)" />
-              <span>{{ runtimeName(runtime) }}<small>{{ runtime }}</small></span>
-            </label>
-          }
-        </div>
-      </fieldset>
-
-      <div class="option-group">
-        <h3><app-icon name="package" />生成内容</h3>
-        <div class="checks">
-          <label class="option" [class.is-checked]="buildClient"><input [(ngModel)]="buildClient" (ngModelChange)="markDirty()" type="checkbox"><span><strong>客户端 ZIP</strong><small>{{ selectedClientRuntimes.length }} 个平台 · 自包含</small></span></label>
-          <label class="option" [class.is-checked]="buildServer"><input [(ngModel)]="buildServer" (ngModelChange)="markDirty()" type="checkbox"><span><strong>服务端 ZIP</strong><small>{{ selectedServerRuntimes.length }} 个平台 · 自包含</small></span></label>
-          <label class="option" [class.is-checked]="includeChecksums"><input [(ngModel)]="includeChecksums" (ngModelChange)="markDirty()" type="checkbox"><span><strong>SHA-256 文件</strong><small>随产物一起生成校验文件</small></span></label>
-          <label class="option" [class.is-checked]="includeDescriptors"><input [(ngModel)]="includeDescriptors" (ngModelChange)="markDirty()" type="checkbox"><span><strong>发布描述</strong><small>版本与包信息描述文件</small></span></label>
-        </div>
-      </div>
-
-      <div class="option-group">
-        <h3><app-icon name="box" />Android 导入<span class="hint-inline">从 appsettings.Local.json 指定的受控目录读取</span></h3>
-        <div class="checks">
-          <label class="option" [class.is-checked]="importAndroidApk"><input [(ngModel)]="importAndroidApk" (ngModelChange)="markDirty()" type="checkbox"><span><strong>导入已签名 APK</strong><small>加入公开下载清单</small></span></label>
-          <label class="option" [class.is-checked]="importAndroidAab"><input [(ngModel)]="importAndroidAab" (ngModelChange)="markDirty()" type="checkbox"><span><strong>归档已签名 AAB</strong><small>仅 Play 提交，不进入公开下载</small></span></label>
-        </div>
-        <p class="hint">发布者会核验签名、证书、清单与 SHA-256；不保存 keystore 或口令，也不需要浏览器执行命令。</p>
-      </div>
-
-      <div class="option-group">
-        <h3><app-icon name="filter" />下载策略</h3>
-        <label class="option option-wide" [class.is-checked]="onlyLatestDownloadable"><input [(ngModel)]="onlyLatestDownloadable" (ngModelChange)="markDirty()" type="checkbox"><span><strong>仅最新版本可下载</strong><small>旧包仍可复制到输出目录，但会从新生成的下载链接和 downloads.json 中排除；来源目录不受影响。</small></span></label>
-      </div>
-      }
+      </section>
     </div>
-
-    <aside class="summary">
-      <h2><app-icon name="info" />计划摘要</h2>
-      <dl class="summary-list">
-        <div><dt>发布版本</dt><dd>{{ version.trim() || '待填写' }}</dd></div>
-        @if (!isModuleRelease) {
-        <div><dt>客户端目标</dt><dd>{{ buildClient ? selectedClientRuntimes.length : 0 }} 个平台</dd></div>
-        <div><dt>服务端目标</dt><dd>{{ buildServer ? selectedServerRuntimes.length : 0 }} 个平台</dd></div>
-        } @else {
-        <div><dt>独立模块包</dt><dd>{{ moduleTargetCount }} 个</dd></div>
-        }
-        <div><dt>检查状态</dt><dd><span class="pill" [ngClass]="actionStateTone">{{ actionStateLabel }}</span></dd></div>
-      </dl>
-      <ul class="checklist">
-        <li [class.ok]="pathsConfigured && !outputOverlapsSource"><app-icon [name]="pathsConfigured && !outputOverlapsSource ? 'check' : 'info'" />三个路径已填写</li>
-        <li [class.ok]="versionValid"><app-icon [name]="versionValid ? 'check' : 'info'" />版本号格式有效</li>
-        <li [class.ok]="targetCount > 0"><app-icon [name]="targetCount > 0 ? 'check' : 'info'" />已选择目标平台</li>
-        <li [class.ok]="outputCount > 0"><app-icon [name]="outputCount > 0 ? 'check' : 'info'" />已选择生成内容</li>
-      </ul>
-      <div class="preset-block">
-        <h3>固定构建预设</h3>
-        <ul class="presets">
-          @for (preset of presets; track $index) {
-            <li>{{ preset }}</li>
-          }
-        </ul>
-      </div>
-      @if (!isModuleRelease) {
-      <p class="aside-note">Android 只从受控目录导入并核验；AAB 不会出现在公开下载清单。macOS 仅生成客户端 ZIP，服务端限 Windows 与 Linux。浏览器不传递 Shell 命令。</p>
-      }
-    </aside>
-  </section>
-
-  <div class="actions">
-    <div class="action-state">
-      <span class="pill" [ngClass]="actionStateTone">{{ actionStateLabel }}</span>
-      <span class="action-hint">{{ actionStateHint }}</span>
-    </div>
-    <div class="action-buttons">
-      <button type="button" (click)="previewPlan()" [disabled]="!canPreview">
-        <app-icon name="search" />{{ previewInProgress ? '正在检查…' : (preview ? '重新检查' : '检查与预览') }}
-      </button>
-      <button type="button" class="primary" (click)="generate()" [disabled]="!canGenerate">
-        <app-icon name="play" />{{ jobIsActive ? '正在生成…' : '生成到输出目录' }}
-      </button>
-      @if (jobIsActive) {
-        <button type="button" class="danger" (click)="cancel()"><app-icon name="stop" />取消任务</button>
-      }
-    </div>
-  </div>
-
-  @if (preview; as current) {
-    <section id="preview" class="card">
-      <div class="section-head">
-        <div class="section-title"><span class="step-chip">03</span><h2><app-icon name="shield" />构建前检查与输出差异</h2></div>
-        <p class="section-description">
-          检查时间 {{ previewAt }} · 预览只读，不会修改任何目录。
-          @if (previewStale) {
-            <span class="pill warn stale-pill">计划已修改，结果已过期</span>
-          }
-        </p>
-      </div>
-
-      <div class="repo-line">
-        <span class="repo-item"><span class="label">Git</span><code>{{ current.gitRoot || '不可用' }}</code></span>
-        <span class="repo-item"><span class="label">HEAD</span><code>{{ current.head || '不可用' }}</code></span>
-        <span class="repo-item"><span class="label">工作区</span><code>{{ current.gitStatus || '干净' }}</code></span>
-      </div>
-
-      <div class="preflight-head">
-        <strong>{{ passedChecks }}/{{ current.preflightChecks.length }} 项检查通过</strong>
-        @if (failedChecks) {
-          <span class="pill danger">{{ failedChecks }} 项需要处理</span>
-        } @else {
-          <span class="pill ok">全部通过</span>
-        }
-      </div>
-      <ul class="preflight">
-        @for (check of orderedChecks; track $index) {
-          <li [class.failed]="!check.passed">
-            <app-icon [name]="check.passed ? 'check' : 'close'" />
-            <span><strong>{{ check.name }}</strong><small>{{ check.detail }}</small></span>
-          </li>
-        }
-      </ul>
-
-      @if (current.warnings.length) {
-        <ul class="warnings">
-          @for (warning of current.warnings; track $index) {
-            <li>{{ warning }}</li>
-          }
-        </ul>
-      }
-
-      <div class="table-toolbar">
-        <div class="segmented" role="group" aria-label="按动作筛选">
-          @for (filter of changeFilters; track filter.value) {
-            <button type="button" [class.is-selected]="changeFilter === filter.value" (click)="changeFilter = filter.value">{{ filter.label }}<span>{{ filter.count }}</span></button>
-          }
-        </div>
-        <input class="table-filter" type="search" placeholder="筛选路径或原因…" aria-label="筛选输出变更" [(ngModel)]="changeQuery">
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th class="col-tag">动作</th><th>输出路径</th><th class="col-reason">原因</th></tr></thead>
-          <tbody>
-            @for (change of filteredChanges; track $index) {
-              <tr>
-                <td class="col-tag"><span class="tag" [ngClass]="'tag-' + actionTone(change.action)">{{ change.action }}</span></td>
-                <td class="path" [title]="change.relativePath"><span class="path-dir">{{ dirOf(change.relativePath) }}</span><span class="path-file">{{ fileOf(change.relativePath) }}</span></td>
-                <td class="reason" data-label="原因">{{ change.reason }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="3" class="empty">没有符合筛选条件的输出变更。</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <p class="meta">共 {{ current.changes.length }} 条输出变更；未列出的受管文件会保持原样。</p>
-    </section>
-  }
-
-  @if (!isModuleRelease && histories.length) {
-    <section id="histories" class="card">
-      <div class="section-head">
-        <div class="section-title"><span class="step-chip">03</span><h2><app-icon name="history" />历史包策略</h2></div>
-        <p class="section-description">来源目录始终只读。勾选后才复制到独立输出，公开下载与复制可分别控制。</p>
-      </div>
-      <div class="table-toolbar">
-        <div class="selection-summary">
-          <span class="pill">已选复制 {{ copiedCount }}</span>
-          <span class="pill">公开下载 {{ downloadableCount }}</span>
-          <span class="meta">{{ histories.length }} 个历史包</span>
-        </div>
-        <div class="toolbar-actions">
-          <input class="table-filter" type="search" placeholder="筛选文件名…" aria-label="筛选历史包" [(ngModel)]="historyQuery">
-          <button class="link" type="button" (click)="selectAllHistory()" title="仅作用于当前筛选结果">全选复制</button>
-          <button class="link" type="button" (click)="clearHistorySelection()" title="清空所有历史包的复制与公开选择">清空全部</button>
-        </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th class="col-check">复制</th><th class="col-check">公开下载</th><th>文件</th><th class="col-version">版本</th><th class="col-runtime">平台</th><th class="col-size">大小</th></tr></thead>
-          <tbody>
-            @for (history of filteredHistories; track history.relativePath) {
-              <tr>
-                <td class="col-check" data-label="复制"><input type="checkbox" [checked]="history.copyToOutput" (change)="onHistoryCopy(history, $any($event.target).checked)" [attr.aria-label]="'复制 ' + history.fileName"></td>
-                <td class="col-check" data-label="公开下载"><input type="checkbox" [checked]="history.isDownloadable" [disabled]="!history.copyToOutput" (change)="onHistoryDownload(history, $any($event.target).checked)" [attr.aria-label]="'公开下载 ' + history.fileName"></td>
-                <td class="path" [title]="history.relativePath"><span class="path-file">{{ history.fileName }}</span><small class="path-dir">{{ dirOf(history.relativePath) }}</small></td>
-                <td class="col-version" data-label="版本">{{ history.version || '—' }}</td>
-                <td class="col-runtime" data-label="平台">{{ history.runtime || '—' }}</td>
-                <td class="col-size" data-label="大小">{{ formatBytes(history.size) }}</td>
-              </tr>
-            } @empty {
-              <tr><td colspan="6" class="empty">没有匹配的历史包。</td></tr>
-            }
-          </tbody>
-        </table>
-      </div>
-      <p class="meta">未勾选的包不会复制；勾选但不公开的包只写入输出目录，不进入下载清单。</p>
-    </section>
-  }
-
-  </div>
-
-  @if (job; as currentJob) {
-    <section id="job" class="card">
-      <div class="section-head">
-        <div class="section-title"><span class="step-chip">04</span><h2><app-icon name="play" />{{ jobTab === 'module' ? '模块发布' : '版本发布' }}任务进度</h2></div>
-        <p class="section-description">{{ currentJob.step }}</p>
-      </div>
-      <div class="job-status">
-        <span class="pill" [ngClass]="'state-' + currentJob.state">{{ jobStateName(currentJob.state) }}</span>
-        @if (currentJob.progressTotal) {
-          <span class="meta">{{ currentJob.progressCurrent }} / {{ currentJob.progressTotal }} 步</span>
-        }
-      </div>
-      @if (currentJob.progressTotal) {
-        <div class="progress" [class.is-failed]="currentJob.state === 'failed'" role="progressbar" [attr.aria-valuenow]="progressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="生成进度"><div [style.width.%]="progressPercent"></div></div>
-      }
-      @if (currentJob.affectedFiles.length) {
-        <div class="affected">
-          <h3>受影响文件（{{ currentJob.affectedFiles.length }}）</h3>
-          <ul>
-            @for (file of currentJob.affectedFiles; track $index) {
-              <li>{{ file }}</li>
-            }
-          </ul>
-        </div>
-      }
-      @if (currentJob.error) {
-        <p class="inline-alert"><app-icon name="info" /><span>{{ currentJob.error }}</span></p>
-      }
-    </section>
-  }
-
-  @if (job?.state === 'succeeded' && jobTab === 'version') {
-    <section class="card">
-      <div class="section-head">
-        <div class="section-title"><span class="step-chip">04</span><h2><app-icon name="check" />下载清单变更</h2></div>
-        <p class="section-description">生成成功后，downloads.json 中新增或更新的公开下载条目。</p>
-      </div>
-      @if (job?.downloadChanges?.length) {
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th class="col-tag">动作</th><th>文件</th><th class="col-reason">说明</th></tr></thead>
-            <tbody>
-              @for (change of job?.downloadChanges ?? []; track $index) {
-                <tr>
-                  <td class="col-tag"><span class="tag" [ngClass]="'tag-' + downloadTone(change.action)">{{ change.action }}</span></td>
-                  <td class="path"><span class="path-file">{{ change.fileName }}</span></td>
-                  <td class="reason" data-label="说明">{{ change.detail }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      } @else {
-        <p class="meta">下载清单内容没有变化。</p>
-      }
-    </section>
-  }
-
-  <section class="live-log-section card" id="logs">
-    <div class="section-head">
-      <div class="section-title"><span class="step-chip">04</span><h2><app-icon name="log" />实时执行日志<span class="count">{{ liveLogs.length }}</span></h2></div>
-      <p class="section-description">{{ previewInProgress ? '正在接收预览检查日志' : '通过 SignalR 实时推送' }}，最多保留最近 1,000 条。</p>
-    </div>
-    <div class="log-toolbar">
-      <div class="segmented small" role="group" aria-label="按级别筛选日志">
-        <button type="button" [class.is-selected]="logFilter === 'all'" (click)="selectLogFilter('all')">全部</button>
-        <button type="button" [class.is-selected]="logFilter === 'warning'" (click)="selectLogFilter('warning')">警告与错误</button>
-        <button type="button" [class.is-selected]="logFilter === 'error'" (click)="selectLogFilter('error')">仅错误</button>
-      </div>
-      <div class="toolbar-actions">
-        <label class="switch"><input type="checkbox" [ngModel]="autoFollowLogs" (ngModelChange)="toggleAutoFollow($event)"><span>自动跟随</span></label>
-        @if (!autoFollowLogs) {
-          <button class="link" type="button" (click)="jumpToLatest()">跳到最新</button>
-        }
-      </div>
-    </div>
-    @if (filteredLogs.length) {
-      <ol #logList class="job-log" aria-live="polite" (scroll)="onLogScroll($event)">
-        @for (entry of filteredLogs; track $index) {
-          <li [ngClass]="'log-' + entry.level"><time [attr.datetime]="entry.timestamp">{{ entry.timestamp | date:'HH:mm:ss' }}</time><span>{{ entry.message }}</span></li>
-        }
-      </ol>
-    } @else {
-      <p class="log-empty">{{ liveLogs.length ? '当前筛选条件下没有日志。' : '等待开始构建前检查或生成任务…' }}</p>
     }
-  </section>
+    @if (job(); as result) {
+      <section>
+        <h3>{{ result.step }}</h3>
+        @switch (result.state) {
+          @case ('succeeded') { <strong class="success">任务完成</strong> }
+          @case ('failed') { <p role="alert">{{ result.error }}</p> }
+          @case ('cancelled') { <p>已取消</p> }
+          @default { @if (admin || user()?.name === result.actor) { <button (click)="cancel()">取消任务</button> } }
+        }
+        @for (file of result.affectedFiles; track file) { <code>{{ file }}</code> }
+        <pre aria-label="构建日志">@for (line of result.logs.slice(-60); track $index) {<div>{{ line.message }}</div>}</pre>
 
-  <footer>{{ isModuleRelease ? '模块包和签名目录位于输出目录的 ModuleDelivery。' : '核对版本产物和下载清单后，再复制到官网 Content。' }}</footer>
-
-  <dialog #confirmDialog class="confirm" aria-labelledby="confirm-title">
-    <form method="dialog">
-      <div class="confirm-body">
-        <h2 id="confirm-title"><app-icon name="info" />确认生成</h2>
-        <p>独立输出目录中已有 <strong>{{ pendingReplacements }}</strong> 个同名文件，将被替换。发布者会先备份到 recovery 目录，再以可恢复方式写入。</p>
-        <p class="meta">来源 Content 不会被修改；文档、FAQ 与发布说明不参与本次生成。</p>
-      </div>
-      <div class="confirm-actions">
-        <button value="cancel" type="submit">取消</button>
-        <button value="confirm" type="submit" class="primary" (click)="startGeneration()"><app-icon name="play" />确认生成</button>
-      </div>
-    </form>
-  </dialog>
+        @if (reviewed(); as pkg) {
+          @if (result.state === 'succeeded' && result.reviewToken && reviewer) {
+            <button class="primary" [disabled]="busy()" (click)="action('approve','stable',pkg.kind,pkg)">审核通过并发布 {{ pkg.id }} {{ pkg.version }}</button>
+            <button (click)="reviewed.set(null)">暂不发布</button>
+          }
+        }
+      </section>
+    }
+  }
 </main>

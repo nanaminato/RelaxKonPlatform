@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RelaxKonOS — Your server workspace</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Manage your servers from desktop and Android. RelaxKonOS brings files, terminals, Docker, websites and Git into one workspace, with local rendering and server-managed state.">
+
+  <!-- Static share-card defaults, for crawlers that do not run JavaScript. The
+       SeoService rewrites all of these per route and per UI language; no
+       canonical or og:url is written here because the SPA fallback serves this
+       file for every route, and a root-level canonical would be wrong. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="RelaxKon">
+  <meta property="og:title" content="RelaxKonOS — Your server workspace">
+  <meta property="og:description" content="Manage your servers from desktop and Android. RelaxKonOS brings files, terminals, Docker, websites and Git into one workspace, with local rendering and server-managed state.">
+  <meta property="og:image" content="https://relaxkon.com/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="RelaxKonOS — Your server workspace">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="RelaxKonOS — Your server workspace">
+  <meta name="twitter:description" content="Manage your servers from desktop and Android. RelaxKonOS brings files, terminals, Docker, websites and Git into one workspace, with local rendering and server-managed state.">
+  <meta name="twitter:image" content="https://relaxkon.com/og-image.png">
+
+  <meta name="theme-color" content="#f7f9fc" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <link rel="icon" type="image/x-icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <script>
+    // Resolve the theme before the first paint so the palette never flashes.
+    (function () {
+      try {
+        var stored = localStorage.getItem('rk-theme');
+        var preference = stored === 'light' || stored === 'dark' ? stored : 'system';
+        var dark = preference === 'dark' || (preference === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+
+        var saved = localStorage.getItem('rk-language');
+        var routeLanguage = location.pathname.indexOf('/docs/') === 0 ? location.pathname.split('/')[2] : null;
+        if (routeLanguage === 'en-US' || routeLanguage === 'zh-CN' || routeLanguage === 'ja-JP') saved = routeLanguage;
+        var language;
+        if (saved === 'en-US' || saved === 'zh-CN' || saved === 'ja-JP') {
+          language = saved;
+        } else {
+          var locale = ((navigator.languages && navigator.languages[0]) || navigator.language || 'en').toLowerCase();
+          language = locale.indexOf('zh') === 0 ? 'zh-CN' : locale.indexOf('ja') === 0 ? 'ja-JP' : 'en-US';
+        }
+        document.documentElement.lang = language;
+
+        // The app initializer awaits this dictionary before the first paint.
+        // Preloading it here lets the download run alongside the bundle instead
+        // of after it; same-origin `as=fetch` keeps the credentials mode that a
+        // plain fetch() uses, so the request is reused rather than repeated.
+        var preload = document.createElement('link');
+        preload.rel = 'preload';
+        preload.as = 'fetch';
+        preload.crossOrigin = 'anonymous';
+        preload.href = 'assets/i18n/' + language + '.json';
+        document.head.appendChild(preload);
+      } catch (error) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>

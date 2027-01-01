@@ -1,0 +1,18 @@
+:host { display: block; }
+.release-tabs {
+  display: flex;
+  gap: .5rem;
+  margin: 1rem 0;
+  border-bottom: 1px solid var(--line, #d7e0ee);
+}
+
+.release-tabs button {
+  border-radius: .55rem .55rem 0 0;
+  padding: .65rem 1rem;
+}
+
+.release-tabs button[aria-selected="true"] {
+  background: #173d92;
+  border-color: #173d92;
+  color: #fff;
+}

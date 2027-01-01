@@ -1,0 +1,265 @@
+<section class="page-hero">
+  <div class="container page-hero__inner dl-hero">
+    <p class="eyebrow">{{ i18n.t('downloads.eyebrow') }}</p>
+    <h1>{{ i18n.t('downloads.title') }}</h1>
+    <p class="lead">{{ i18n.t('downloads.lead') }}</p>
+
+    <div class="download-picker">
+      <div class="download-picker__main">
+        <div class="dl-tabs" role="tablist" [attr.aria-label]="i18n.t('common.platform')">
+          @for (platform of platforms; track platform) {
+            <button type="button" role="tab" class="dl-tab" id="dl-tab-{{ platform }}"
+              [class.is-selected]="selectedPlatform() === platform"
+              [attr.aria-selected]="selectedPlatform() === platform"
+              [attr.aria-controls]="'dl-panel'"
+              [attr.tabindex]="selectedPlatform() === platform ? 0 : -1"
+              (click)="selectPlatform(platform)"
+              (keydown)="onTabKeydown($event, platform)">
+              <span class="dl-tab__name">{{ platformLabel(platform) }}</span>
+              @if (platformCounts().get(platform); as count) {
+                <span class="dl-tab__count">{{ count }}</span>
+              }
+            </button>
+          }
+        </div>
+
+        <div class="download-picker__body" id="dl-panel" role="tabpanel" aria-live="polite" [attr.aria-busy]="loading()">
+          @if (loading()) {
+            <div class="stack">
+              <div class="skeleton" style="height: 20px; width: 180px"></div>
+              <div class="skeleton" style="height: 56px; width: 100%; max-width: 420px"></div>
+            </div>
+          } @else if (failed()) {
+            <p class="dl-empty">{{ i18n.t('downloads.recommendation.loadError') }}</p>
+            <button class="btn btn--secondary btn--sm" type="button" (click)="loadDownloads()">{{ i18n.t('common.retry') }}</button>
+          } @else if (!selectedPlatform()) {
+            <p class="dl-empty">{{ i18n.t('downloads.recommendation.chooseSystem') }}</p>
+          } @else {
+            <div class="dl-versionline">
+              @if (railItem(); as item) {
+                <span class="dl-version mono">v{{ item.version }}</span>
+                <span class="badge badge--accent">{{ i18n.t('downloads.recommendation.stable') }}</span>
+              } @else {
+                <span class="dl-version">{{ platformLabel(selectedPlatform() ?? '') }}</span>
+              }
+            </div>
+            <p class="dl-hint">{{ i18n.t(device().platform ? 'downloads.recommendation.detected' : 'downloads.recommendation.chooseSystem', { platform: platformLabel(device().platform ?? '') }) }}</p>
+
+            @if (architectures().length > 1) {
+              <div class="dl-arch" role="radiogroup" [attr.aria-label]="i18n.t('common.architecture')">
+                <span>{{ i18n.t('common.architecture') }}</span>
+                @for (architecture of architectures(); track architecture) {
+                  <button type="button" role="radio" [attr.aria-checked]="selectedArchitecture() === architecture"
+                    [class.is-selected]="selectedArchitecture() === architecture"
+                    (click)="selectArchitecture(architecture)">{{ architectureLabel(architecture) }}</button>
+                }
+              </div>
+            }
+
+            @if (recommended(); as item) {
+              <div class="dl-action">
+                <a class="btn btn--primary btn--lg dl-cta" [href]="downloadHref(item.url)" download>
+                  <span class="dl-cta__label">{{ i18n.t('downloads.recommendation.downloadFor', { platform: platformLabel(item.platform) }) }}</span>
+                  <span class="dl-cta__meta mono">{{ item.fileName }} · {{ item.size }}</span>
+                </a>
+                <button type="button" class="btn btn--secondary dl-secondary" (click)="copy(item.checksum, 'checksum')">
+                  {{ copied() === 'checksum' ? i18n.t('common.copied') : i18n.t('downloads.recommendation.copyChecksum') }}
+                </button>
+              </div>
+              <div class="download-picker__links">
+                <a [routerLink]="gettingStartedLink()">{{ i18n.t('downloads.recommendation.setupGuide') }} →</a>
+                <a [routerLink]="['/releases', item.version]">{{ i18n.t('releases.title') }} →</a>
+              </div>
+            } @else if (platformClients().length && !selectedArchitecture()) {
+              <p class="dl-empty">{{ i18n.t('downloads.recommendation.chooseArchitecture') }}</p>
+              <p class="small muted">{{ i18n.t('downloads.recommendation.architectureHint') }}</p>
+            } @else {
+              <p class="dl-empty">{{ i18n.t('downloads.recommendation.unavailable') }}</p>
+              <a class="btn btn--secondary btn--sm" [routerLink]="gettingStartedLink()">{{ i18n.t('downloads.recommendation.setupGuide') }}</a>
+            }
+          }
+        </div>
+      </div>
+
+      <aside class="download-picker__rail">
+        <h2 class="dl-rail__title">{{ i18n.t('downloads.details.title') }}</h2>
+        @if (railItem(); as item) {
+          <dl class="dl-facts">
+            <div><dt>{{ i18n.t('common.version') }}</dt><dd class="mono">v{{ item.version }}</dd></div>
+            @if (recommended()) {
+              <div><dt>{{ i18n.t('common.fileSize') }}</dt><dd class="mono">{{ item.size }}</dd></div>
+            }
+            <div><dt>{{ i18n.t('common.releaseDate') }}</dt><dd>{{ item.releaseDate | rkDate: 'medium' : i18n.language() }}</dd></div>
+            <div><dt>{{ i18n.t('downloads.details.package') }}</dt><dd>{{ packageKindLabel(item.packageKind) }}</dd></div>
+          </dl>
+          @if (recommended()) {
+            <div class="dl-hash">
+              <span>{{ i18n.t('common.checksum') }}</span>
+              <code [title]="item.checksum">{{ checksumPreview(item.checksum) }}</code>
+              <button type="button" (click)="copy(item.checksum, 'checksum')">{{ copied() === 'checksum' ? i18n.t('common.copied') : i18n.t('common.copy') }}</button>
+            </div>
+            <p class="dl-rail__note">{{ i18n.t('downloads.details.note') }}</p>
+          } @else {
+            <p class="dl-rail__note">{{ i18n.t('downloads.details.empty') }}</p>
+          }
+        } @else {
+          <p class="dl-rail__note">{{ i18n.t('downloads.details.empty') }}</p>
+        }
+        <a class="dl-rail__all" href="/downloads#packages" (click)="scrollToPackages($event)">{{ i18n.t('downloads.recommendation.allDownloads') }} →</a>
+      </aside>
+    </div>
+    @if (!loading() && !failed() && !availableItems().length) {
+      <p class="notice notice--warning mt-2">{{ i18n.t('downloads.note') }}</p>
+    }
+  </div>
+</section>
+
+<section class="section section--tint install-section" aria-labelledby="install-title">
+  <div class="container">
+    <div class="section__head install-section__head">
+      <p class="eyebrow">{{ i18n.t('downloads.installFlow.eyebrow') }}</p>
+      <h2 id="install-title">{{ i18n.t('downloads.installFlow.title') }}</h2>
+      <p class="muted">{{ i18n.t('downloads.installFlow.lead') }}</p>
+    </div>
+
+    <ol class="install-steps">
+      <li><span>01</span><div><strong>{{ i18n.t('downloads.installFlow.stepOneTitle') }}</strong><p>{{ i18n.t('downloads.installFlow.stepOneText') }}</p><a href="/downloads#packages" (click)="scrollToPackages($event)">{{ i18n.t('downloads.installFlow.downloadCta') }}</a></div></li>
+      <li><span>02</span><div><strong>{{ i18n.t('downloads.installFlow.stepTwoTitle') }}</strong><p>{{ i18n.t('downloads.installFlow.stepTwoText') }}</p></div></li>
+      <li><span>03</span><div><strong>{{ i18n.t('downloads.installFlow.stepThreeTitle') }}</strong><p>{{ i18n.t('downloads.installFlow.stepThreeText') }}</p></div></li>
+    </ol>
+    <p class="muted">{{ i18n.t('downloads.installFlow.maintenance') }}</p>
+    <a class="btn btn--primary btn--sm" [routerLink]="installationDocLink()">{{ i18n.t('downloads.installFlow.guideCta') }}</a>
+    <a class="btn btn--secondary btn--sm" [routerLink]="serverCenterDocLink()">{{ i18n.t('downloads.installFlow.serverCenterCta') }}</a>
+
+    <article class="user-mode-card" aria-labelledby="user-mode-title">
+      <div>
+        <span class="badge badge--accent">{{ i18n.t('downloads.userMode.eyebrow') }}</span>
+        <h3 id="user-mode-title">{{ i18n.t('downloads.userMode.title') }}</h3>
+        <p>{{ i18n.t('downloads.userMode.lead') }}</p>
+      </div>
+      <div class="user-mode-card__foot">
+        @if (!userModeItems().length && !loading()) {
+          <p class="muted">{{ i18n.t('downloads.userMode.unavailable') }}</p>
+        }
+        <a class="btn btn--primary btn--sm" [routerLink]="userModeDocLink()">{{ i18n.t('downloads.userMode.docCta') }}</a>
+        <app-github-link variant="secondary" size="sm" labelKey="github.viewRepository" />
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="section" id="packages" aria-labelledby="packages-title">
+  <div class="container">
+    <div class="section__head">
+      <p class="eyebrow">{{ i18n.t('downloads.packages.eyebrow') }}</p>
+      <h2 id="packages-title">{{ i18n.t('downloads.packages.title') }}</h2>
+      <p class="muted">{{ i18n.t('downloads.packages.lead') }}</p>
+    </div>
+    @if (loading()) {
+      <div class="stack">
+        @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+          <div class="skeleton" style="height: 54px"></div>
+        }
+      </div>
+    } @else if (failed()) {
+      <p class="muted">{{ i18n.t('downloads.recommendation.loadError') }}</p>
+    } @else if (!groups().length) {
+      <p class="muted">{{ i18n.t('downloads.empty') }}</p>
+    } @else {
+      <div class="dl-table">
+        <div class="dl-table__head" aria-hidden="true">
+          <span>{{ i18n.t('common.architecture') }}</span>
+          <span>{{ i18n.t('downloads.details.package') }}</span>
+          <span>{{ i18n.t('common.version') }}</span>
+          <span>{{ i18n.t('common.fileSize') }}</span>
+          <span>{{ i18n.t('common.releaseDate') }}</span>
+          <span class="dl-table__action">{{ i18n.t('downloads.details.action') }}</span>
+        </div>
+        @for (group of groups(); track group.platform) {
+          <section class="dl-group">
+            <h3 class="dl-group__head">
+              <span>{{ platformLabel(group.platform) }}</span>
+              <span class="muted small">{{ group.items.length }} {{ i18n.t('downloads.latest') }}</span>
+            </h3>
+            @for (item of group.items; track item.architecture + item.version + item.packageKind) {
+              <article class="download" [attr.aria-label]="platformLabel(item.platform) + ' ' + item.architecture + ' ' + packageKindLabel(item.packageKind)">
+                <div class="download__row">
+                  <span class="download__cell mono">{{ item.architecture }}</span>
+                  <span class="download__cell"><span class="chip">{{ packageKindLabel(item.packageKind) }}</span></span>
+                  <span class="download__cell mono">v{{ item.version }}</span>
+                  <span class="download__cell mono">{{ item.size }}</span>
+                  <span class="download__cell">{{ item.releaseDate | rkDate: 'medium' : i18n.language() }}</span>
+                  <span class="download__action">
+                    @if (item.isAvailable && item.url) {
+                      <a class="btn btn--secondary btn--sm" [href]="downloadHref(item.url)" download>{{ i18n.t('common.download') }} ↓</a>
+                    } @else {
+                      <button class="btn btn--secondary btn--sm" type="button" disabled>{{ i18n.t('common.notAvailable') }}</button>
+                    }
+                  </span>
+                </div>
+                <div class="download__extra">
+                  @if (item.fileName) { <span class="mono">{{ item.fileName }}</span> }
+                  @if (item.checksum) {
+                    <span class="download__checksum">
+                      <span>{{ i18n.t('common.checksum') }}</span>
+                      <code class="mono" [title]="item.checksum">{{ checksumPreview(item.checksum) }}</code>
+                      <button type="button" (click)="copy(item.checksum, 'checksum')">{{ copied() === 'checksum' ? i18n.t('common.copied') : i18n.t('common.copy') }}</button>
+                    </span>
+                  }
+                  @if (item.platform === 'android') {
+                    <span>{{ i18n.t('downloads.androidHint') }}</span>
+                    <a [routerLink]="androidDocLink()">{{ i18n.t('downloads.androidDocs') }}</a>
+                  }
+                  @if (item.packageKind === 'client' && ['windows', 'linux'].includes(item.platform)) {
+                    <details class="client-run">
+                      <summary>{{ i18n.t('downloads.clientRunTitle') }}</summary>
+                      <p>{{ i18n.t('downloads.clientRunHint') }}</p>
+                      <div class="command-box">
+                        <code>{{ clientLaunchCommand(item) }}</code>
+                        <button type="button" class="command-box__copy" (click)="copy(clientLaunchCommand(item), 'client')">
+                          {{ copied() === 'client' ? i18n.t('common.copied') : i18n.t('common.copy') }}
+                        </button>
+                      </div>
+                    </details>
+                  }
+                </div>
+              </article>
+            }
+          </section>
+        }
+      </div>
+      <p class="muted small mt-2">{{ i18n.t('downloads.serverHint') }}</p>
+      <a class="btn btn--ghost" routerLink="/releases">{{ i18n.t('releases.title') }} →</a>
+    }
+  </div>
+</section>
+
+<section class="section offline-section" aria-labelledby="offline-title">
+  <div class="container">
+    <details class="offline-details">
+    <summary id="offline-title">{{ i18n.t('downloads.offline.title') }}</summary>
+    <div class="section__head">
+      <p class="eyebrow">{{ i18n.t('downloads.offline.eyebrow') }}</p>
+      <p class="muted">{{ i18n.t('downloads.offline.lead') }}</p>
+    </div>
+    <ol class="offline-steps">
+      <li><span>01</span><div><strong>{{ i18n.t('downloads.offline.stepOneTitle') }}</strong><p>{{ i18n.t('downloads.offline.stepOneText') }}</p></div></li>
+      <li><span>02</span><div><strong>{{ i18n.t('downloads.offline.stepTwoTitle') }}</strong><p>{{ i18n.t('downloads.offline.stepTwoText') }}</p></div></li>
+      <li><span>03</span><div><strong>{{ i18n.t('downloads.offline.stepThreeTitle') }}</strong><p>{{ i18n.t('downloads.offline.stepThreeText') }}</p></div></li>
+    </ol>
+    </details>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="android-title">
+  <div class="container">
+    <article class="card">
+      <h2 id="android-title">{{ i18n.t('downloads.androidTitle') }}</h2>
+      <p>{{ i18n.t('downloads.androidHint') }}</p>
+      @if (!loading() && !androidItems().length) {
+        <p class="muted">{{ i18n.t('downloads.androidUnavailable') }}</p>
+      }
+      <a class="btn btn--secondary" [routerLink]="androidDocLink()">{{ i18n.t('downloads.androidDocs') }}</a>
+    </article>
+  </div>
+</section>

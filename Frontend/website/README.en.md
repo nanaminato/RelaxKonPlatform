@@ -6,7 +6,7 @@
 
 Website <https://relaxkon.com> · Product source repository <https://github.com/nanaminato/RelaxKonOS>
 
-`RelaxKon/` is the **Angular 22.2.1** client for the official RelaxKon website. Everything that runs in the browser lives here: layouts, routes, pages, theme switching, runtime UI language switching and typed API clients. Documentation, release notes, download listings and FAQ text come from `RelaxKonServer`; this repository only renders them.
+`Frontend/website/` is the **Angular 22.2.1** client for the official RelaxKon website. Everything that runs in the browser lives here: layouts, routes, pages, theme switching, runtime UI language switching and typed API clients. Documentation, release notes, download listings and FAQ text come from `RelaxKonServer`; this repository only renders them.
 
 Design tokens for colours, spacing, radii and shadows are defined once in `src/styles.scss`.
 
@@ -97,7 +97,7 @@ Route table (`app.routes.ts`): `/`, `/products`, `/products/relaxkonos`, `/docs`
 
 Every request goes through a typed service and uses the **relative** `/api` base URL from `src/environments/`. No component or service may hard-code an API host.
 
-`npm start` loads `proxy.conf.json`, which forwards both `/api` and `/relaxkonos` to the backend HTTPS development endpoint (`https://localhost:7252` by default — check `RelaxKonServer/Properties/launchSettings.json` if it changes). `/relaxkonos` is the download artifact prefix (`/relaxkonos/<channel>/<version>/…`); without the proxy the download links go nowhere. Certificate validation is disabled **for local development only**.
+`npm start` loads `proxy.conf.json`, which forwards both `/api` and `/relaxkonos` to the backend HTTPS development endpoint (`https://localhost:7252` by default — check `Backend/RelaxKonServer/Properties/launchSettings.json` if it changes). `/relaxkonos` is the download artifact prefix (`/relaxkonos/<channel>/<version>/…`); without the proxy the download links go nowhere. Certificate validation is disabled **for local development only**.
 
 Production serves the Angular build and the API from the same origin, so the `/api` path is unchanged and only the reverse proxy configuration differs.
 
@@ -120,13 +120,13 @@ The three dictionaries must stay key-for-key identical (395 keys each today); a 
 
 Documentation and FAQ use **content** languages supplied by the API, using the active website language.
 
-`RelaxKonServer/Content/Docs/{en-US,zh-CN,ja-JP}` currently holds 52 documents per language (12 getting-started + 10 concepts + 30 applications), so all three are fully aligned and normal browsing never falls back. The fallback mechanism itself remains: when a slug is missing in the requested language it is served from `en-US` and the response sets `isFallback` so the UI can say so. **Keep the three languages in step when you add or remove content files**, otherwise fallback entries appear in the navigation.
+`Backend/RelaxKonServer/Content/Docs/{en-US,zh-CN,ja-JP}` currently holds 52 documents per language (12 getting-started + 10 concepts + 30 applications), so all three are fully aligned and normal browsing never falls back. The fallback mechanism itself remains: when a slug is missing in the requested language it is served from `en-US` and the response sets `isFallback` so the UI can say so. **Keep the three languages in step when you add or remove content files**, otherwise fallback entries appear in the navigation.
 
 The website and documentation share the header language setting. Opening a localized documentation URL synchronizes the interface language; switching languages preserves the document path, version and anchor. `<html lang>` follows the interface. Missing translations fall back to English, with an explicit notice and the actual language on `<article lang>`; fallback pages are excluded from search indexing. The API echoes the requested language in `DocumentResponse.language`, so use `isFallback` to identify an English fallback.
 
 ## Content and static assets
 
-Documentation, FAQ, release notes and download listings all live in `RelaxKonServer/Content/`; this repository does not keep a copy: `Docs/<lang>/<version>/…`, `Faq/*.json`, `Releases/`, `Downloads/downloads.json`. Change the backend content tree first, then verify the three languages in this UI.
+Documentation, FAQ, release notes and download listings all live in `Backend/RelaxKonServer/Content/`; this repository does not keep a copy: `Docs/<lang>/<version>/…`, `Faq/*.json`, `Releases/`, `Downloads/downloads.json`. Change the backend content tree first, then verify the three languages in this UI.
 
 Tutorial screenshots live under `public/assets/docs/screenshots/{zh-CN,en-US,ja-JP}/` with the inventory in `manifest.json` next to them (currently 20 screenshot slots × 3 languages). **All 60 entries are still `status: placeholder`**; see the [screenshot workflow](./docs/documentation-screenshots.md) (in Chinese) for replacing them with real captures. Tutorial diagram SVGs live in `public/assets/tutorials/<lang>/`. Run `npm run verify:doc-images` after touching either.
 
@@ -165,14 +165,14 @@ Angular requires TypeScript `>=6.0 <6.1`. Current baseline: Angular 22.2.1, Type
 These files under `public/` are generated or static sharing and crawling assets — **do not edit them by hand**:
 
 - `og-image.png` (1200×630): the card behind `og:image` and `twitter:image`. Its source is `tools/og-card.html`; re-render it with `npm run assets:og-image` (a local Chrome or Edge).
-- `sitemap.xml`: built by `npm run assets:sitemap` from the static routes plus `RelaxKonServer/Content/Docs`. Point `RELAXKON_DOCS_ROOT` at the content tree when it is not in the default relative location. Documentation is the only part whose URL carries the language, so `hreflang` alternates appear there and nowhere else.
+- `sitemap.xml`: built by `npm run assets:sitemap` from the static routes plus `Backend/RelaxKonServer/Content/Docs`. Point `RELAXKON_DOCS_ROOT` at the content tree when it is not in the default relative location. Documentation is the only part whose URL carries the language, so `hreflang` alternates appear there and nowhere else.
 - `robots.txt`: static, points at the sitemap.
 
 `src/index.html` carries a static default set for crawlers that do not run JavaScript.
 
 ## Project boundary
 
-This project is the only home for the website frontend. Do not add website UI to `RelaxKonServer`; it is an API-only application. See [`../WEBSITE_ARCHITECTURE.en.md`](../WEBSITE_ARCHITECTURE.en.md) for the workspace-wide boundary rules.
+This project is the only home for the website frontend. Do not add website UI to `RelaxKonServer`; it is an API-only application. See [`../../WEBSITE_ARCHITECTURE.en.md`](../../WEBSITE_ARCHITECTURE.en.md) for the workspace-wide boundary rules.
 
 ## Pre-commit checks
 

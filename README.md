@@ -34,9 +34,11 @@
 
 统一构建的后端输出位于 artifacts/dotnet。若按子目录文档单独执行 dotnet build，使用对应项目默认的 bin 目录。系统本体由独立的 RelaxKonOS 管理。
 
+[官网与发布工具的职责边界](WEBSITE_ARCHITECTURE.md)
+
 ## 迁移记录
 
-本机导入保留了三个来源的提交历史，import/RelaxKon 对应官网，import/RelaxKonPublisher 对应管理前端，import/RelaxKonServer 对应后端。合并时还纳入原工作树中未提交的功能，包括 4A 本地投稿。旧仓库保留用于回退，不会双向同步。平台未设置远程推送地址，后续如计划公开仓库，请先检查合并前的历史和发布文件。
+本机导入保留了三个来源的提交历史，import/RelaxKon 对应官网，import/RelaxKonPublisher 对应管理前端，import/RelaxKonServer 对应后端。合并时还纳入原工作树中未提交的功能，包括 4A 本地投稿。原仓库名仅用于追溯迁移历史。平台未设置远程推送地址，后续如计划公开仓库，请先检查合并前的历史和发布文件。
 
 - [整合开发计划](DEVELOPMENT_PLAN.md)
 - [构建与商店开发计划](RelaxKonBuild_DEVELOPMENT_PLAN.md)

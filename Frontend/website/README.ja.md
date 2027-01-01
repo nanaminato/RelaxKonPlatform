@@ -6,7 +6,7 @@
 
 ウェブサイト <https://relaxkon.com> · 製品ソースリポジトリ <https://github.com/nanaminato/RelaxKonOS>
 
-`RelaxKon/` は RelaxKon 公式サイトの **Angular 22.2.1** クライアントです。ブラウザー側で動くものはすべてここにあります。レイアウト、ルーティング、ページ、テーマ切り替え、実行時の UI 言語切り替え、型付き API クライアントが含まれます。ドキュメント、リリースノート、ダウンロード一覧、FAQ の本文は `RelaxKonServer` が提供し、このリポジトリは描画だけを担当します。
+`Frontend/website/` は RelaxKon 公式サイトの **Angular 22.2.1** クライアントです。ブラウザー側で動くものはすべてここにあります。レイアウト、ルーティング、ページ、テーマ切り替え、実行時の UI 言語切り替え、型付き API クライアントが含まれます。ドキュメント、リリースノート、ダウンロード一覧、FAQ の本文は `RelaxKonServer` が提供し、このリポジトリは描画だけを担当します。
 
 色、余白、角丸、影などのデザイントークンは `src/styles.scss` にまとめています。
 
@@ -97,7 +97,7 @@ tools/
 
 すべてのリクエストは型付きサービスを通り、`src/environments/` にある**相対**パス `/api` をベース URL として使います。コンポーネントやサービスが API ホストをハードコードしてはいけません。
 
-`npm start` は `proxy.conf.json` を読み込み、`/api` と `/relaxkonos` の両方をバックエンドの HTTPS 開発エンドポイント（既定は `https://localhost:7252`。変更された場合は `RelaxKonServer/Properties/launchSettings.json` を確認）へ転送します。`/relaxkonos` はダウンロード成果物のパス接頭辞（`/relaxkonos/<channel>/<version>/…`）で、これをプロキシしないとダウンロードリンクが機能しません。証明書の検証を無効化するのは**ローカル開発時に限ります**。
+`npm start` は `proxy.conf.json` を読み込み、`/api` と `/relaxkonos` の両方をバックエンドの HTTPS 開発エンドポイント（既定は `https://localhost:7252`。変更された場合は `Backend/RelaxKonServer/Properties/launchSettings.json` を確認）へ転送します。`/relaxkonos` はダウンロード成果物のパス接頭辞（`/relaxkonos/<channel>/<version>/…`）で、これをプロキシしないとダウンロードリンクが機能しません。証明書の検証を無効化するのは**ローカル開発時に限ります**。
 
 本番環境では Angular のビルド成果物と API を同一オリジンから配信するため、`/api` のパスは変わらず、違いはリバースプロキシの設定だけです。
 
@@ -120,13 +120,13 @@ tools/
 
 ドキュメントと FAQ の翻訳は API が提供し、公式サイトの現在の言語を使用します。
 
-`RelaxKonServer/Content/Docs/{en-US,zh-CN,ja-JP}` は現在どの言語も 52 件（はじめに 12 + 概念 10 + アプリケーション 30）で、3 言語が揃っているため通常の閲覧でフォールバックは発生しません。ただしフォールバックの仕組み自体は残っています。要求された言語に slug が無い場合は `en-US` の版が返り、レスポンスの `isFallback` が `true` になるので UI 側でその旨を伝えられます。**コンテンツファイルを増減するときは 3 言語の件数を揃えてください。** 揃っていないとナビゲーションにフォールバック項目が現れます。
+`Backend/RelaxKonServer/Content/Docs/{en-US,zh-CN,ja-JP}` は現在どの言語も 52 件（はじめに 12 + 概念 10 + アプリケーション 30）で、3 言語が揃っているため通常の閲覧でフォールバックは発生しません。ただしフォールバックの仕組み自体は残っています。要求された言語に slug が無い場合は `en-US` の版が返り、レスポンスの `isFallback` が `true` になるので UI 側でその旨を伝えられます。**コンテンツファイルを増減するときは 3 言語の件数を揃えてください。** 揃っていないとナビゲーションにフォールバック項目が現れます。
 
 公式サイトとドキュメントは、ヘッダーの言語設定を共有します。言語付きのドキュメント URL を開くと、画面もその言語に切り替わります。言語を変更しても文書のパス、バージョン、アンカーを保持します。`<html lang>` は画面の言語に従います。翻訳がない場合は英語の本文を表示し、案内と `<article lang>` で実際の言語を示します。フォールバックページは検索インデックスから除外します。API の `DocumentResponse.language` は要求した言語を返すため、英語へのフォールバックは `isFallback` で判断します。
 
 ## コンテンツと静的アセット
 
-ドキュメント、FAQ、リリースノート、ダウンロード一覧の本文はすべて `RelaxKonServer/Content/` にあり、このリポジトリには複製しません（`Docs/<lang>/<version>/…`、`Faq/*.json`、`Releases/`、`Downloads/downloads.json`）。まずバックエンドのコンテンツを変更し、この UI で 3 言語の表示を確認します。
+ドキュメント、FAQ、リリースノート、ダウンロード一覧の本文はすべて `Backend/RelaxKonServer/Content/` にあり、このリポジトリには複製しません（`Docs/<lang>/<version>/…`、`Faq/*.json`、`Releases/`、`Downloads/downloads.json`）。まずバックエンドのコンテンツを変更し、この UI で 3 言語の表示を確認します。
 
 チュートリアル画像は `public/assets/docs/screenshots/{zh-CN,en-US,ja-JP}/` に、一覧は同じ階層の `manifest.json` にあります（現在 20 か所 × 3 言語）。**60 件すべてがまだ `status: placeholder`** です。実画像への差し替えは[画像メンテナンス手順](./docs/documentation-screenshots.md)（中国語）を参照してください。チュートリアル図解 SVG は `public/assets/tutorials/<lang>/` にあります。どちらも変更後に `npm run verify:doc-images` を実行します。
 
@@ -165,14 +165,14 @@ Angular は TypeScript `>=6.0 <6.1` を要求します。現在のベースラ�
 `public/` の次のファイルは共有・クロール用の生成物または静的アセットです。**手で編集しないでください。**
 
 - `og-image.png`（1200×630）：`og:image` と `twitter:image` が指す共有カード。原本は `tools/og-card.html` で、`npm run assets:og-image` で再生成します（ローカルの Chrome か Edge）。
-- `sitemap.xml`：`npm run assets:sitemap` が静的ルートと `RelaxKonServer/Content/Docs` から生成します。コンテンツが既定の相対位置にない場合は `RELAXKON_DOCS_ROOT` を指定してください。言語ごとに URL が変わるのはドキュメントだけなので、`hreflang` はドキュメントのエントリにのみ付けます。
+- `sitemap.xml`：`npm run assets:sitemap` が静的ルートと `Backend/RelaxKonServer/Content/Docs` から生成します。コンテンツが既定の相対位置にない場合は `RELAXKON_DOCS_ROOT` を指定してください。言語ごとに URL が変わるのはドキュメントだけなので、`hreflang` はドキュメントのエントリにのみ付けます。
 - `robots.txt`：静的ファイルで、sitemap を指します。
 
 `src/index.html` には、JavaScript を実行しないクローラー向けの静的な既定値も置いてあります。
 
 ## プロジェクト境界
 
-このプロジェクトは公式サイトのフロントエンドを置く唯一の場所です。`RelaxKonServer` にサイト UI を追加しないでください（あちらは API 専用です）。ワークスペース全体の境界ルールは [`../WEBSITE_ARCHITECTURE.ja.md`](../WEBSITE_ARCHITECTURE.ja.md) を参照してください。
+このプロジェクトは公式サイトのフロントエンドを置く唯一の場所です。`RelaxKonServer` にサイト UI を追加しないでください（あちらは API 専用です）。ワークスペース全体の境界ルールは [`../../WEBSITE_ARCHITECTURE.ja.md`](../../WEBSITE_ARCHITECTURE.ja.md) を参照してください。
 
 ## コミット前のチェック
 

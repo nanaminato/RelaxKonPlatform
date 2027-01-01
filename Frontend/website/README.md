@@ -6,7 +6,7 @@
 
 官网 <https://relaxkon.com> · 产品源码仓库 <https://github.com/nanaminato/RelaxKonOS>
 
-`RelaxKon/` 是 RelaxKon 官网的 **Angular 22.2.1** 客户端，浏览器侧的一切都在这里：布局、路由、页面、主题切换、运行时 UI 语言切换与类型化 API 客户端。文档、发布说明、下载清单和 FAQ 的正文由 `RelaxKonServer` 提供，官网前端负责渲染。
+`Frontend/website/` 是 RelaxKon 官网的 **Angular 22.2.1** 客户端，浏览器侧的一切都在这里：布局、路由、页面、主题切换、运行时 UI 语言切换与类型化 API 客户端。文档、发布说明、下载清单和 FAQ 的正文由 `RelaxKonServer` 提供，官网前端负责渲染。
 
 颜色、间距、圆角与阴影等设计令牌统一定义在 `src/styles.scss`。
 
@@ -97,7 +97,7 @@ tools/
 
 每个请求都经过类型化服务，基地址取自 `src/environments/` 的**相对** `/api`。任何组件或服务都不得硬编码 API 主机。
 
-`npm start` 加载 `proxy.conf.json`，把 `/api` 与 `/relaxkonos` 一并转发到后端 HTTPS 开发端点（默认 `https://localhost:7252`，改动见 `RelaxKonServer/Properties/launchSettings.json`）。`/relaxkonos` 是下载产物的路径前缀（`/relaxkonos/<channel>/<version>/…`），不代理它下载链接就点不动。证书校验**仅在本地开发时**关闭。
+`npm start` 加载 `proxy.conf.json`，把 `/api` 与 `/relaxkonos` 一并转发到后端 HTTPS 开发端点（默认 `https://localhost:7252`，改动见 `Backend/RelaxKonServer/Properties/launchSettings.json`）。`/relaxkonos` 是下载产物的路径前缀（`/relaxkonos/<channel>/<version>/…`），不代理它下载链接就点不动。证书校验**仅在本地开发时**关闭。
 
 生产环境由同一源站提供 Angular 构建产物与 API，`/api` 路径不变，区别只在反向代理配置。
 
@@ -120,13 +120,13 @@ tools/
 
 文档与 FAQ 的译文由 API 提供，使用官网当前语言。
 
-`RelaxKonServer/Content/Docs/{en-US,zh-CN,ja-JP}` 当前各 52 篇（入门 12 + 概念 10 + 应用 30），三种语言已完全对齐，因此正常浏览不会触发回退。回退机制本身仍然存在：某个 slug 在目标语言缺失时会取 `en-US` 的版本，并把响应的 `isFallback` 置为 `true`，由界面提示读者。**改动内容文件数量时必须让三种语言保持一致**，否则导航会出现回退项。
+`Backend/RelaxKonServer/Content/Docs/{en-US,zh-CN,ja-JP}` 当前各 52 篇（入门 12 + 概念 10 + 应用 30），三种语言已完全对齐，因此正常浏览不会触发回退。回退机制本身仍然存在：某个 slug 在目标语言缺失时会取 `en-US` 的版本，并把响应的 `isFallback` 置为 `true`，由界面提示读者。**改动内容文件数量时必须让三种语言保持一致**，否则导航会出现回退项。
 
 官网和文档共用页头的语言设置。打开带语言的文档链接时，界面同步到该语言；切换语言会保留文档路径、版本和锚点。`<html lang>` 使用界面语言。缺少译文时，正文回退到英文，`<article lang>` 标明实际语言，并显示回退提示；回退页面不参与搜索索引。API 的 `DocumentResponse.language` 回显请求语言，因此用 `isFallback` 判断正文是否为英文。
 
 ## 内容与静态资源
 
-文档、FAQ、发布说明与下载清单的正文都在 `RelaxKonServer/Content/`，本仓库不复制一份：`Docs/<lang>/<version>/…`、`Faq/*.json`、`Releases/`、`Downloads/downloads.json`。改内容的流程是先改后端内容树，再用本仓库的界面验证三语显示。
+文档、FAQ、发布说明与下载清单的正文都在 `Backend/RelaxKonServer/Content/`，本仓库不复制一份：`Docs/<lang>/<version>/…`、`Faq/*.json`、`Releases/`、`Downloads/downloads.json`。改内容的流程是先改后端内容树，再用本仓库的界面验证三语显示。
 
 教程截图位于 `public/assets/docs/screenshots/{zh-CN,en-US,ja-JP}/`，清单写在同目录的 `manifest.json`（当前 20 个截图位 × 3 语言）。**目前 60 条记录全部是 `status: placeholder`**，换成真图的做法见[截图维护说明](./docs/documentation-screenshots.md)（中文）。教程图解 SVG 在 `public/assets/tutorials/<lang>/`。两者改完都跑 `npm run verify:doc-images`。
 
@@ -165,14 +165,14 @@ Angular 要求 TypeScript `>=6.0 <6.1`。当前基线：Angular 22.2.1、TypeScr
 `public/` 下的这几个文件是生成物或静态资产，**不要手改**：
 
 - `og-image.png`（1200×630）：`og:image` 与 `twitter:image` 指向的分享卡片。源文件是 `tools/og-card.html`，用 `npm run assets:og-image` 重新渲染（本机 Chrome 或 Edge）。
-- `sitemap.xml`：由 `npm run assets:sitemap` 从静态路由 + `RelaxKonServer/Content/Docs` 生成。内容不在默认相对位置时用 `RELAXKON_DOCS_ROOT` 指定。文档是唯一「一个语言一个 URL」的部分，所以 `hreflang` 只写在文档条目上。
+- `sitemap.xml`：由 `npm run assets:sitemap` 从静态路由 + `Backend/RelaxKonServer/Content/Docs` 生成。内容不在默认相对位置时用 `RELAXKON_DOCS_ROOT` 指定。文档是唯一「一个语言一个 URL」的部分，所以 `hreflang` 只写在文档条目上。
 - `robots.txt`：静态文件，指向 sitemap。
 
 `src/index.html` 里另有一份静态默认值，供不执行 JavaScript 的抓取器（例如微信）使用。
 
 ## 项目边界
 
-本项目是官网前端的唯一归属地。不要把官网 UI 加到 `RelaxKonServer`（那里只有 API）。工作区级的边界规则见 [`../WEBSITE_ARCHITECTURE.md`](../WEBSITE_ARCHITECTURE.md)。
+本项目是官网前端的唯一归属地。不要把官网 UI 加到 `RelaxKonServer`（那里只有 API）。工作区级的边界规则见 [`../../WEBSITE_ARCHITECTURE.md`](../../WEBSITE_ARCHITECTURE.md)。
 
 ## 提交前校验
 
